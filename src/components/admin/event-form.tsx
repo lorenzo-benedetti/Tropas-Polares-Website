@@ -1,0 +1,266 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button, Input, Textarea } from '@/components/ui';
+import { Save, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+
+interface EventFormData {
+  title: string;
+  description: string;
+  date: string;
+  time: string;
+  location: string;
+  coverImage: string;
+  maxParticipants: string;
+  googleFormUrl: string;
+  isPaid: boolean;
+  price: string;
+  published: boolean;
+  featured: boolean;
+}
+
+interface EventFormProps {
+  initialData?: Partial<EventFormData> & { id?: string };
+  isEditing?: boolean;
+}
+
+export function EventForm({ initialData, isEditing = false }: EventFormProps) {
+  const router = useRouter();
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [form, setForm] = useState<EventFormData>({
+    title: initialData?.title || '',
+    description: initialData?.description || '',
+    date: initialData?.date || '',
+    time: initialData?.time || '',
+    location: initialData?.location || 'R. Mal. Deodoro, 2413 - Alto da XV, Curitiba/PR',
+    coverImage: initialData?.coverImage || '',
+    maxParticipants: initialData?.maxParticipants || '',
+    googleFormUrl: initialData?.googleFormUrl || '',
+    isPaid: initialData?.isPaid ?? false,
+    price: initialData?.price || '',
+    published: initialData?.published ?? false,
+    featured: initialData?.featured ?? false,
+  });
+
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ) => {
+    const { name, value, type } = e.target;
+    setForm((prev) => ({
+      ...prev,
+      [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value,
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setError('');
+
+    try {
+      const payload = {
+        title: form.title,
+        description: form.description,
+        date: form.date,
+        time: form.time,
+        location: form.location,
+        coverImage: form.coverImage || undefined,
+        maxParticipants: form.maxParticipants ? parseInt(form.maxParticipants) : null,
+        googleFormUrl: form.googleFormUrl || undefined,
+        isPaid: form.isPaid,
+        price: form.isPaid && form.price ? parseFloat(form.price) : 0,
+        published: form.published,
+        featured: form.featured,
+      };
+
+      const url = isEditing
+        ? `/api/events/${initialData?.id}`
+        : '/api/events';
+      const method = isEditing ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Erro ao salvar evento');
+      }
+
+      router.push('/admin/eventos');
+      router.refresh();
+    } catch (err: any) {
+      setError(err.message || 'Erro ao salvar evento');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {error && (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Left column */}
+        <div className="space-y-4">
+          <Input
+            id="title"
+            name="title"
+            label="Título do Evento *"
+            placeholder="Ex: Encontro de Sábado - Pintura"
+            value={form.title}
+            onChange={handleChange}
+            required
+          />
+
+          <Textarea
+            id="description"
+            name="description"
+            label="Descrição *"
+            placeholder="Descreva o evento..."
+            value={form.description}
+            onChange={handleChange}
+            required
+            className="min-h-[150px]"
+          />
+
+          <Input
+            id="location"
+            name="location"
+            label="Local *"
+            placeholder="Endereço do evento"
+            value={form.location}
+            onChange={handleChange}
+            required
+          />
+
+          <Input
+            id="coverImage"
+            name="coverImage"
+            label="URL da Imagem de Capa"
+            placeholder="https://..."
+            value={form.coverImage}
+            onChange={handleChange}
+            helperText="Cole a URL de uma imagem (Supabase Storage)"
+          />
+        </div>
+
+        {/* Right column */}
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              id="date"
+              name="date"
+              type="date"
+              label="Data *"
+              value={form.date}
+              onChange={handleChange}
+              required
+            />
+            <Input
+              id="time"
+              name="time"
+              label="Horário *"
+              placeholder="14:30"
+              value={form.time}
+              onChange={handleChange}
+              required
+            />
+          </div>
+
+          <Input
+            id="maxParticipants"
+            name="maxParticipants"
+            type="number"
+            label="Máximo de Participantes"
+            placeholder="Deixe vazio para ilimitado"
+            value={form.maxParticipants}
+            onChange={handleChange}
+          />
+
+          <Input
+            id="googleFormUrl"
+            name="googleFormUrl"
+            label="Link Google Forms (opcional)"
+            placeholder="https://forms.google.com/..."
+            value={form.googleFormUrl}
+            onChange={handleChange}
+            helperText="Se preenchido, será usado no lugar do formulário padrão"
+          />
+
+          {/* Checkboxes */}
+          <div className="space-y-3 rounded-lg border border-navy-800 bg-navy-900/30 p-4">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                name="isPaid"
+                checked={form.isPaid}
+                onChange={handleChange}
+                className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500 focus:ring-cyan-500"
+              />
+              <span className="text-sm text-polar-200">
+                Evento pago
+              </span>
+            </label>
+            {form.isPaid && (
+              <Input
+                id="price"
+                name="price"
+                type="number"
+                placeholder="Valor (ex: 25.00)"
+                value={form.price}
+                onChange={handleChange}
+                helperText="Valor em reais"
+              />
+            )}
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                name="published"
+                checked={form.published}
+                onChange={handleChange}
+                className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500 focus:ring-cyan-500"
+              />
+              <span className="text-sm text-polar-200">
+                Publicar evento (visível no site)
+              </span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                name="featured"
+                checked={form.featured}
+                onChange={handleChange}
+                className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500 focus:ring-cyan-500"
+              />
+              <span className="text-sm text-polar-200">
+                Destacar na página inicial
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* Actions */}
+      <div className="flex items-center gap-3 border-t border-navy-800 pt-6">
+        <Button type="submit" isLoading={isLoading} leftIcon={<Save size={16} />}>
+          {isEditing ? 'Salvar Alterações' : 'Criar Evento'}
+        </Button>
+        <Link href="/admin/eventos">
+          <Button type="button" variant="ghost" leftIcon={<ArrowLeft size={16} />}>
+            Voltar
+          </Button>
+        </Link>
+      </div>
+    </form>
+  );
+}

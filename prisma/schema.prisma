@@ -1,0 +1,209 @@
+// Tropas Polares - Database Schema
+// Provider: PostgreSQL (Supabase)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(ADMIN)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  posts Post[]
+
+  @@map("users")
+}
+
+model Member {
+  id           String       @id @default(cuid())
+  name         String
+  email        String       @unique
+  passwordHash String       @map("password_hash")
+  phone        String?
+  active       Boolean      @default(true)
+  joinedAt     DateTime     @default(now()) @map("joined_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  registrations EventRegistration[]
+
+  @@index([active])
+  @@map("members")
+}
+
+model Event {
+  id              String   @id @default(cuid())
+  title           String
+  slug            String   @unique
+  description     String   @db.Text
+  date            DateTime
+  time            String
+  location        String
+  coverImage      String?  @map("cover_image")
+  maxParticipants Int?     @map("max_participants")
+  googleFormUrl   String?  @map("google_form_url")
+  price           Float?   @default(0)
+  isPaid          Boolean  @default(false) @map("is_paid")
+  published       Boolean  @default(false)
+  featured        Boolean  @default(false)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  registrations EventRegistration[]
+
+  @@index([date])
+  @@index([published])
+  @@map("events")
+}
+
+model EventRegistration {
+  id              String              @id @default(cuid())
+  eventId         String              @map("event_id")
+  memberId        String?             @map("member_id")
+  name            String
+  email           String
+  phone           String?
+  paymentProofUrl String?             @map("payment_proof_url")
+  status          RegistrationStatus  @default(PENDING)
+  createdAt       DateTime            @default(now()) @map("created_at")
+
+  event  Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  member Member? @relation(fields: [memberId], references: [id])
+
+  @@unique([eventId, email])
+  @@map("event_registrations")
+}
+
+model Post {
+  id         String   @id @default(cuid())
+  title      String
+  slug       String   @unique
+  content    String   @db.Text
+  excerpt    String?
+  coverImage String?  @map("cover_image")
+  tags       String[] @default([])
+  published  Boolean  @default(false)
+  featured   Boolean  @default(false)
+  authorId   String   @map("author_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  author User @relation(fields: [authorId], references: [id])
+
+  @@index([published])
+  @@index([createdAt])
+  @@map("posts")
+}
+
+model GalleryImage {
+  id              String   @id @default(cuid())
+  url             String
+  title           String?
+  category        String   @default("geral")
+  eventId         String?  @map("event_id")
+  order           Int      @default(0)
+  instagramPostId String?  @map("instagram_post_id")
+  instagramUrl    String?  @map("instagram_url")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  socialMediaPost SocialMediaPost?
+
+  @@index([category])
+  @@index([instagramPostId])
+  @@map("gallery_images")
+}
+
+model ContactMessage {
+  id        String        @id @default(cuid())
+  name      String
+  email     String
+  type      ContactType
+  message   String        @db.Text
+  read      Boolean       @default(false)
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  @@index([read])
+  @@index([createdAt])
+  @@map("contact_messages")
+}
+
+// Sincronização de posts do Instagram para a galeria
+model InstagramSync {
+  id              String   @id @default(cuid())
+  instagramPostId String   @unique @map("instagram_post_id")
+  caption         String?  @db.Text
+  mediaUrl        String   @map("media_url")
+  permalink       String
+  mediaType       String   @map("media_type") // IMAGE, VIDEO, CAROUSEL_ALBUM
+  syncedAt        DateTime @default(now()) @map("synced_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([syncedAt])
+  @@map("instagram_syncs")
+}
+
+// Rastreamento de posts publicados no Instagram
+model SocialMediaPost {
+  id              String   @id @default(cuid())
+  type            PostType // EVENT, POST, GALLERY_IMAGE
+  contentId       String   @map("content_id") // ID do evento, post ou imagem
+  galleryImageId  String?  @unique @map("gallery_image_id")
+  title           String
+  description     String?  @db.Text
+  imageUrl        String?  @map("image_url")
+  status          PublicationStatus @default(DRAFT) // DRAFT, APPROVED, PUBLISHED, FAILED
+  instagramPostId String?  @map("instagram_post_id")
+  publishedAt     DateTime? @map("published_at")
+  failureReason   String?  @map("failure_reason")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  galleryImage GalleryImage? @relation(fields: [galleryImageId], references: [id], onDelete: SetNull)
+
+  @@index([type])
+  @@index([status])
+  @@index([contentId])
+  @@map("social_media_posts")
+}
+
+enum PostType {
+  EVENT
+  POST
+  GALLERY_IMAGE
+}
+
+enum PublicationStatus {
+  DRAFT
+  APPROVED
+  PUBLISHED
+  FAILED
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+}
+
+enum RegistrationStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+enum ContactType {
+  MEMBRO
+  DUVIDA
+  PARCERIA
+  OUTRO
+}

@@ -1,0 +1,104 @@
+import Link from 'next/link';
+import { Plus } from 'lucide-react';
+import { prisma } from '@/lib/db';
+import { Button, Badge } from '@/components/ui';
+import { formatDate } from '@/lib/utils';
+import { EventActions } from '@/components/admin/event-actions';
+
+async function getEvents() {
+  try {
+    const events = await prisma.event.findMany({
+      orderBy: { date: 'desc' },
+      include: { _count: { select: { registrations: true } } },
+    });
+    return events;
+  } catch {
+    return [];
+  }
+}
+
+export default async function AdminEventosPage() {
+  const events = await getEvents();
+
+  return (
+    <div>
+      <div className="mb-8 flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-white">Eventos</h1>
+          <p className="mt-1 text-sm text-polar-400">
+            Gerencie os eventos da associação
+          </p>
+        </div>
+        <Link href="/admin/eventos/novo">
+          <Button leftIcon={<Plus size={16} />}>Criar Evento</Button>
+        </Link>
+      </div>
+
+      {/* Events Table */}
+      {events.length === 0 ? (
+        <div className="rounded-xl border border-navy-800 bg-navy-900 p-12 text-center">
+          <p className="text-polar-400">Nenhum evento criado ainda.</p>
+          <Link href="/admin/eventos/novo" className="mt-4 inline-block">
+            <Button variant="outline" leftIcon={<Plus size={16} />}>
+              Criar primeiro evento
+            </Button>
+          </Link>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-navy-800">
+          <table className="w-full text-left">
+            <thead className="bg-navy-900/80">
+              <tr>
+                <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">
+                  Evento
+                </th>
+                <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">
+                  Data
+                </th>
+                <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">
+                  Inscritos
+                </th>
+                <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">
+                  Status
+                </th>
+                <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">
+                  Ações
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-navy-800">
+              {events.map((event) => (
+                <tr key={event.id} className="bg-navy-900/30 hover:bg-navy-900/60">
+                  <td className="px-4 py-3">
+                    <p className="text-sm font-medium text-white">{event.title}</p>
+                    <p className="text-xs text-polar-500">{event.location}</p>
+                  </td>
+                  <td className="px-4 py-3 text-sm text-polar-300">
+                    {formatDate(event.date)}
+                    <span className="ml-2 text-polar-500">{event.time}</span>
+                  </td>
+                  <td className="px-4 py-3 text-sm text-polar-300">
+                    {event._count.registrations}
+                    {event.maxParticipants && (
+                      <span className="text-polar-500">/{event.maxParticipants}</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    {event.published ? (
+                      <Badge variant="success">Publicado</Badge>
+                    ) : (
+                      <Badge variant="warning">Rascunho</Badge>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <EventActions eventId={event.id} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
