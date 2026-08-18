@@ -101,7 +101,7 @@ export async function PUT(
       },
     });
 
-    return apiSuccess(user, 'Administrador atualizado com sucesso');
+    return apiSuccess(user, 200);
   } catch (error: any) {
     console.error('PUT /api/admin/users/[id] error:', error);
     if (error.code === 'P2025') {
