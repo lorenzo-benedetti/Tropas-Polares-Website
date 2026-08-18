@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, Textarea } from '@/components/ui';
-import { Save, ArrowLeft, X } from 'lucide-react';
+import { Save, ArrowLeft, X, Upload, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 
 interface PostFormData {
@@ -24,6 +24,8 @@ interface PostFormProps {
 export function PostForm({ initialData, isEditing = false }: PostFormProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState('');
   const [tagInput, setTagInput] = useState('');
   const [form, setForm] = useState<PostFormData>({
@@ -63,6 +65,67 @@ export function PostForm({ initialData, isEditing = false }: PostFormProps) {
       e.preventDefault();
       addTag();
     }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    setUploadProgress(0);
+    setError('');
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', 'noticias');
+
+      const xhr = new XMLHttpRequest();
+      
+      // Track upload progress
+      xhr.upload.addEventListener('progress', (evt) => {
+        if (evt.lengthComputable) {
+          const progress = Math.round((evt.loaded / evt.total) * 100);
+          setUploadProgress(progress);
+        }
+      });
+
+      xhr.addEventListener('load', async () => {
+        if (xhr.status === 200) {
+          const data = JSON.parse(xhr.responseText);
+          if (data.url) {
+            setForm((prev) => ({
+              ...prev,
+              coverImage: data.url,
+            }));
+            setUploadProgress(0);
+          }
+        } else {
+          const data = JSON.parse(xhr.responseText);
+          setError(data.error || 'Erro ao fazer upload');
+        }
+        setIsUploading(false);
+      });
+
+      xhr.addEventListener('error', () => {
+        setError('Erro na conexão durante upload');
+        setIsUploading(false);
+      });
+
+      xhr.open('POST', '/api/upload');
+      xhr.send(formData);
+    } catch (err: any) {
+      setError(err.message || 'Erro ao fazer upload');
+      setIsUploading(false);
+    }
+  };
+
+  const clearImage = () => {
+    setForm((prev) => ({
+      ...prev,
+      coverImage: '',
+    }));
+    setUploadProgress(0);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -152,11 +215,50 @@ export function PostForm({ initialData, isEditing = false }: PostFormProps) {
           <Input
             id="coverImage"
             name="coverImage"
-            label="URL da Imagem de Capa"
+            label="Imagem de Capa"
             placeholder="https://..."
             value={form.coverImage}
             onChange={handleChange}
+            helperText="Cole a URL ou faça upload de arquivo"
           />
+
+          {/* Image Upload Section */}
+          <div className="rounded-lg border border-navy-700 bg-navy-900/50 p-4">
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-navy-600 px-4 py-6 transition-colors hover:border-cyan-400 hover:bg-navy-800/50">
+              <Upload className="h-5 w-5 text-cyan-400" />
+              <span className="text-xs text-polar-300 text-center">
+                {isUploading ? `Enviando ${uploadProgress}%...` : 'Clique para upload'}
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={handleFileUpload}
+                disabled={isUploading}
+                className="hidden"
+              />
+            </label>
+
+            {/* Image Preview */}
+            {form.coverImage && (
+              <div className="mt-4 space-y-3">
+                <div className="relative h-32 overflow-hidden rounded-lg">
+                  <img
+                    src={form.coverImage}
+                    alt="Preview"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={clearImage}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-red-500/10 py-2 text-xs text-red-400 transition-colors hover:bg-red-500/20"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Remover
+                </button>
+              </div>
+            )}
+          </div>
 
           {/* Tags */}
           <div>

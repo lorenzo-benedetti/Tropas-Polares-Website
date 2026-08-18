@@ -35,8 +35,11 @@ self.addEventListener('fetch', (event) => {
   // Skip non-GET requests
   if (event.request.method !== 'GET') return;
 
-  // Skip API requests and admin routes
+  // Skip non-http(s) schemes (chrome-extension, moz-extension, etc)
   const url = new URL(event.request.url);
+  if (!url.protocol.startsWith('http')) return;
+
+  // Skip API requests and admin routes
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) return;
 
   event.respondWith(
@@ -46,7 +49,9 @@ self.addEventListener('fetch', (event) => {
         if (response.status === 200) {
           const responseClone = response.clone();
           caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone);
+            cache.put(event.request, responseClone).catch((err) => {
+              console.warn('Failed to cache response:', err);
+            });
           });
         }
         return response;
