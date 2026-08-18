@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { hash } from 'bcryptjs';
 import { z } from 'zod';
+import { sendMemberWelcomeEmail } from '@/lib/email';
 
 const createMemberSchema = z.object({
   name: z.string().min(2, 'Nome deve ter pelo menos 2 caracteres'),
@@ -75,8 +76,35 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    // Log action
+    await prisma.adminLog.create({
+      data: {
+        adminId: auth.user?.id || 'system',
+        adminName: auth.user?.name || 'Sistema',
+        action: 'CREATE',
+        entity: 'Member',
+        entityId: member.id,
+        details: JSON.stringify({
+          name: member.name,
+          email: member.email,
+        }),
+      },
+    });
+
+    // Send welcome email with credentials
+    const emailResult = await sendMemberWelcomeEmail(
+      data.email,
+      data.name,
+      data.email,
+      data.password
+    );
+
     return apiSuccess(
-      { message: 'Membro cadastrado com sucesso', member: { id: member.id, name: member.name, email: member.email } },
+      { 
+        message: 'Membro cadastrado com sucesso',
+        member: { id: member.id, name: member.name, email: member.email },
+        emailSent: emailResult.success,
+      },
       201,
     );
   } catch (error) {

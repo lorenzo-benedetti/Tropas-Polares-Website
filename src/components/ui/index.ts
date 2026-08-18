@@ -13,6 +13,7 @@ export { Skeleton, CardSkeleton, TextSkeleton } from './skeleton';
 export { SectionTitle } from './section-title';
 export { Container } from './container';
 export { ToastProvider, useToast } from './toast';
+export { Tabs, TabsList, TabsTrigger, TabsContent } from './tabs';
 export {
   FadeIn,
   SlideUp,

@@ -21,6 +21,7 @@ model User {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   posts Post[]
+  sentMessages AdminMessage[] @relation("AdminMessagesSent")
 
   @@map("users")
 }
@@ -37,6 +38,7 @@ model Member {
   updatedAt    DateTime     @updatedAt @map("updated_at")
 
   registrations EventRegistration[]
+  adminMessages AdminMessage[]
 
   @@index([active])
   @@map("members")
@@ -175,6 +177,43 @@ model SocialMediaPost {
   @@index([status])
   @@index([contentId])
   @@map("social_media_posts")
+}
+
+// Histórico de administradores (auditoria)
+model AdminLog {
+  id        String   @id @default(cuid())
+  adminId   String   @map("admin_id")
+  adminName String   @map("admin_name")
+  action    String   // CREATE, UPDATE, DELETE, LOGIN
+  entity    String   // User, Post, Event, Member
+  entityId  String?  @map("entity_id")
+  details   String?  @db.Text // JSON com detalhes da ação
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([adminId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("admin_logs")
+}
+
+// Mensagens entre administradores e membros
+model AdminMessage {
+  id        String   @id @default(cuid())
+  fromAdminId String @map("from_admin_id") // ID do admin que envia
+  toMemberId  String @map("to_member_id")  // ID do membro que recebe
+  subject   String?
+  message   String   @db.Text
+  read      Boolean  @default(false)
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  fromAdmin User    @relation("AdminMessagesSent", fields: [fromAdminId], references: [id])
+  toMember  Member  @relation(fields: [toMemberId], references: [id], onDelete: Cascade)
+
+  @@index([toMemberId])
+  @@index([read])
+  @@index([createdAt])
+  @@map("admin_messages")
 }
 
 enum PostType {
