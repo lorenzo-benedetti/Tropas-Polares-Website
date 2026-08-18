@@ -151,7 +151,7 @@ export async function DELETE(
       },
     });
 
-    return apiSuccess(null, 'Administrador removido com sucesso');
+    return apiSuccess(null, 200);
   } catch (error: any) {
     console.error('DELETE /api/admin/users/[id] error:', error);
     if (error.code === 'P2025') {
