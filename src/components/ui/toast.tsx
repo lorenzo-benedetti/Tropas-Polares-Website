@@ -15,7 +15,7 @@ interface Toast {
 }
 
 interface ToastContextType {
-  toast: (type: ToastType, title: string, message?: string) => void;
+  toast: (title: string, type?: ToastType, message?: string) => void;
 }
 
 const ToastContext = createContext<ToastContextType | null>(null);
@@ -31,7 +31,7 @@ export function useToast() {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
-  const addToast = useCallback((type: ToastType, title: string, message?: string) => {
+  const addToast = useCallback((title: string, type: ToastType = 'info', message?: string) => {
     const id = Math.random().toString(36).slice(2);
     setToasts((prev) => [...prev, { id, type, title, message }]);
 

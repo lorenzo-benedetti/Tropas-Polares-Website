@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, Badge } from '@/components/ui';
-import { Plus, X, UserCheck, UserX, Trash2 } from 'lucide-react';
+import { Plus, X, UserCheck, UserX, Trash2, ShieldCheck } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 
 interface Member {
@@ -11,6 +11,7 @@ interface Member {
   name: string;
   email: string;
   phone: string | null;
+  role: string;
   active: boolean;
   joinedAt: Date;
 }
@@ -66,10 +67,42 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
     router.refresh();
   };
 
+  const changeRole = async (id: string, role: string) => {
+    await fetch(`/api/members/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role }),
+    });
+    router.refresh();
+  };
+
   const deleteMember = async (id: string) => {
     if (!confirm('Tem certeza que deseja remover este membro?')) return;
     await fetch(`/api/members/${id}`, { method: 'DELETE' });
     router.refresh();
+  };
+
+  const promoteMember = async (id: string, name: string) => {
+    if (!confirm(`Promover ${name} a administrador? Ele terá acesso ao painel admin.`)) return;
+
+    try {
+      const res = await fetch(`/api/members/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'promote' }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Erro ao promover membro');
+        return;
+      }
+
+      alert(`${name} promovido a administrador!\nSenha temporária: ${data.tempPassword}\n\nAnote essa senha — ela não será exibida novamente.`);
+      router.refresh();
+    } catch {
+      alert('Erro ao promover membro');
+    }
   };
 
   return (
@@ -148,6 +181,7 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Nome</th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Email</th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Telefone</th>
+                <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Cargo</th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Status</th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Desde</th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Ações</th>
@@ -160,6 +194,17 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
                   <td className="px-4 py-3 text-sm text-polar-300">{member.email}</td>
                   <td className="px-4 py-3 text-sm text-polar-300">{member.phone || '—'}</td>
                   <td className="px-4 py-3">
+                    <select
+                      value={member.role}
+                      onChange={(e) => changeRole(member.id, e.target.value)}
+                      className="rounded border border-navy-700 bg-navy-900 px-2 py-1 text-xs text-white focus:border-cyan-500 focus:outline-none"
+                    >
+                      <option value="MEMBRO">Membro</option>
+                      <option value="COMISSAO_EVENTOS">Comissão Eventos</option>
+                      <option value="LIDER_CAMPANHA">Líder Campanha</option>
+                    </select>
+                  </td>
+                  <td className="px-4 py-3">
                     {member.active ? (
                       <Badge variant="success">Ativo</Badge>
                     ) : (
@@ -169,6 +214,13 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
                   <td className="px-4 py-3 text-sm text-polar-400">{formatDate(member.joinedAt)}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => promoteMember(member.id, member.name)}
+                        className="rounded-lg p-2 text-polar-400 transition-colors hover:bg-cyan-500/10 hover:text-cyan-400"
+                        title="Promover a Administrador"
+                      >
+                        <ShieldCheck size={15} />
+                      </button>
                       <button
                         onClick={() => toggleActive(member.id, member.active)}
                         className="rounded-lg p-2 text-polar-400 transition-colors hover:bg-white/5 hover:text-white"

@@ -5,6 +5,7 @@ export const createPostSchema = z.object({
   content: z.string().min(10, 'Conteúdo deve ter pelo menos 10 caracteres'),
   excerpt: z.string().max(300).optional(),
   coverImage: z.string().url().optional().or(z.literal('')),
+  category: z.enum(['NOTICIAS', 'WARGAMES', 'PINTURA']).default('NOTICIAS'),
   tags: z.array(z.string()).default([]),
   published: z.boolean().default(false),
   featured: z.boolean().default(false),

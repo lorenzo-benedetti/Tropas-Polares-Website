@@ -3,7 +3,7 @@
 import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, Select } from '@/components/ui';
-import { Upload, Trash2, X, Image as ImageIcon, FolderOpen } from 'lucide-react';
+import { Upload, Trash2, Image as ImageIcon, FolderOpen } from 'lucide-react';
 import { GALLERY_CATEGORIES } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 

@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { hash } from 'bcryptjs';
+import { revalidatePath } from 'next/cache';
 
 /**
  * GET /api/admin/users
@@ -100,14 +101,15 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    revalidatePath('/admin/membros');
     return apiSuccess(
       {
         id: user.id,
         name: user.name,
         email: user.email,
         role: user.role,
+        message: 'Administrador criado com sucesso',
       },
-      'Administrador criado com sucesso',
       201
     );
   } catch (error: any) {

@@ -7,12 +7,12 @@ import { PostCard } from '@/components/features/post-card';
 import { SnowParticles } from '@/components/features/snow-particles';
 import { Counter } from '@/components/features/counter';
 import { InstagramFeed } from '@/components/features/instagram-feed';
-import { SITE_CONFIG } from '@/lib/constants';
+import { WargameShowcase } from '@/components/features/wargame-showcase';
 
 async function getHomeData() {
   try {
     const now = new Date();
-    const [events, posts] = await Promise.all([
+    const [events, posts, campaigns] = await Promise.all([
       prisma.event.findMany({
         where: { published: true, date: { gte: now } },
         orderBy: { date: 'asc' },
@@ -25,15 +25,21 @@ async function getHomeData() {
         take: 3,
         include: { author: { select: { name: true } } },
       }),
+      prisma.campaign.findMany({
+        where: { published: true, status: { in: ['ACTIVE', 'UPCOMING'] } },
+        orderBy: { createdAt: 'desc' },
+        take: 3,
+        include: { leader: { select: { name: true } }, _count: { select: { players: true } } },
+      }),
     ]);
-    return { events, posts };
+    return { events, posts, campaigns };
   } catch {
-    return { events: [], posts: [] };
+    return { events: [], posts: [], campaigns: [] };
   }
 }
 
 export default async function Home() {
-  const { events, posts } = await getHomeData();
+  const { events, posts, campaigns } = await getHomeData();
 
   return (
     <>
@@ -106,21 +112,25 @@ export default async function Home() {
               icon={<Palette className="h-7 w-7 text-cyan-400" />}
               title="Pintura"
               description="Técnicas, materiais e workshops para todos os níveis"
+              href="/pintura"
             />
             <FeatureCard
               icon={<Sword className="h-7 w-7 text-cyan-400" />}
               title="Wargames"
               description="Torneios e partidas casuais de Warhammer, Bolt Action e mais"
+              href="/wargames"
             />
             <FeatureCard
               icon={<Calendar className="h-7 w-7 text-cyan-400" />}
               title="Eventos"
               description="Encontros semanais e eventos especiais durante o ano"
+              href="/eventos"
             />
             <FeatureCard
               icon={<Users className="h-7 w-7 text-cyan-400" />}
               title="Comunidade"
               description="Pessoas incríveis que compartilham a mesma paixão"
+              href="/quem-somos"
             />
           </div>
         </Container>
@@ -164,12 +174,66 @@ export default async function Home() {
         <Container>
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
             <StatItem value={70} suffix="+" label="Membros" />
-            <StatItem value={50} suffix="+" label="Eventos Realizados" />
-            <StatItem value={5} suffix="+" label="Anos de História" />
+            <StatItem value={500} suffix="+" label="Eventos Realizados" />
+            <StatItem value={15} suffix="+" label="Anos de História" />
             <StatItem value={50} suffix="+" label="Encontros por Ano" />
           </div>
         </Container>
       </section>
+
+      {/* Wargames Showcase */}
+      <section className="py-20">
+        <Container>
+          <SectionTitle
+            title="Nossos Wargames"
+            subtitle="Conheça os universos que jogamos"
+          />
+          <WargameShowcase />
+        </Container>
+      </section>
+
+      {/* Active Campaigns */}
+      {campaigns.length > 0 && (
+        <section className="py-20 border-t border-navy-800">
+          <Container>
+            <div className="flex items-end justify-between mb-10">
+              <SectionTitle
+                title="Campanhas & Ligas"
+                subtitle="Competições e narrativas em andamento"
+                align="left"
+                className="mb-0"
+              />
+              <Link href="/campanhas" className="hidden sm:block">
+                <Button variant="ghost" rightIcon={<ArrowRight size={16} />}>
+                  Ver todas
+                </Button>
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {campaigns.map((campaign: any) => (
+                <Link key={campaign.id} href={`/campanhas/${campaign.slug}`} className="group block">
+                  <div className="rounded-xl border border-navy-800 bg-navy-900/50 p-5 transition-all hover:border-cyan-500/30 hover:shadow-polar hover:-translate-y-1">
+                    <div className="flex items-center justify-between mb-3">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${campaign.status === 'ACTIVE' ? 'bg-emerald-400/10 text-emerald-400' : 'bg-amber-400/10 text-amber-400'}`}>
+                        {campaign.status === 'ACTIVE' ? 'Em andamento' : 'Em breve'}
+                      </span>
+                      <span className="text-xs text-polar-500">{campaign.type === 'CAMPAIGN' ? 'Campanha' : 'Liga'}</span>
+                    </div>
+                    <h3 className="font-display text-lg font-bold text-white group-hover:text-cyan-400 transition-colors">
+                      {campaign.title}
+                    </h3>
+                    <p className="mt-1 text-sm text-cyan-400/70">{campaign.game}</p>
+                    <div className="mt-3 flex items-center gap-3 text-xs text-polar-500">
+                      <span>{campaign._count.players} jogadores</span>
+                      <span>Líder: {campaign.leader.name.split(' ')[0]}</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </Container>
+        </section>
+      )}
 
       {/* Latest News */}
       {posts.length > 0 && (
@@ -237,15 +301,15 @@ export default async function Home() {
   );
 }
 
-function FeatureCard({ icon, title, description }: { icon: React.ReactNode; title: string; description: string }) {
+function FeatureCard({ icon, title, description, href }: { icon: React.ReactNode; title: string; description: string; href: string }) {
   return (
-    <div className="rounded-xl border border-navy-800 bg-navy-900/50 p-6 text-center transition-all duration-300 hover:border-cyan-500/30 hover:shadow-polar hover:-translate-y-1">
+    <Link href={href} className="rounded-xl border border-navy-800 bg-navy-900/50 p-6 text-center transition-all duration-300 hover:border-cyan-500/30 hover:shadow-polar hover:-translate-y-1 block">
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-500/10">
         {icon}
       </div>
       <h3 className="mt-4 text-base font-semibold text-white">{title}</h3>
       <p className="mt-2 text-sm text-polar-400">{description}</p>
-    </div>
+    </Link>
   );
 }
 

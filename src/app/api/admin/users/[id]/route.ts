@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { hash } from 'bcryptjs';
+import { revalidatePath } from 'next/cache';
 
 /**
  * GET /api/admin/users/[id]
@@ -127,9 +128,20 @@ export async function DELETE(
       return apiError('Acesso negado', 403);
     }
 
+    // Only chief admin can delete other admins
+    if (auth.user?.email !== 'admin@tropaspolares.com.br') {
+      return apiError('Apenas o administrador principal pode remover outros administradores', 403);
+    }
+
     // Cannot delete self
     if (params.id === auth.user?.id) {
       return apiError('Não é possível deletar sua própria conta', 400);
+    }
+
+    // Cannot delete chief admin
+    const targetUser = await prisma.user.findUnique({ where: { id: params.id } });
+    if (targetUser?.email === 'admin@tropaspolares.com.br') {
+      return apiError('Não é possível remover o administrador principal', 400);
     }
 
     const user = await prisma.user.delete({
@@ -151,6 +163,7 @@ export async function DELETE(
       },
     });
 
+    revalidatePath('/admin/membros');
     return apiSuccess(null, 200);
   } catch (error: any) {
     console.error('DELETE /api/admin/users/[id] error:', error);

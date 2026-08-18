@@ -1,7 +1,7 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { compare } from 'bcryptjs';
-import { apiError, apiSuccess } from '@/lib/auth-helpers';
+import { apiError } from '@/lib/auth-helpers';
 import { SignJWT } from 'jose';
 
 const JWT_SECRET = new TextEncoder().encode(
@@ -10,7 +10,7 @@ const JWT_SECRET = new TextEncoder().encode(
 
 /**
  * POST /api/members/login
- * Public: member login - returns a JWT token
+ * Public: member login - returns JWT and sets httpOnly cookie
  */
 export async function POST(request: NextRequest) {
   try {
@@ -44,20 +44,34 @@ export async function POST(request: NextRequest) {
       id: member.id,
       name: member.name,
       email: member.email,
+      role: member.role,
       type: 'member',
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setExpirationTime('7d')
       .sign(JWT_SECRET);
 
-    return apiSuccess({
+    // Create response with httpOnly cookie
+    const response = NextResponse.json({
       token,
       member: {
         id: member.id,
         name: member.name,
         email: member.email,
+        role: member.role,
       },
     });
+
+    // Set httpOnly cookie for persistent session
+    response.cookies.set('member_session', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 7, // 7 days
+      path: '/',
+    });
+
+    return response;
   } catch (error) {
     console.error('POST /api/members/login error:', error);
     return apiError('Erro ao fazer login', 500);

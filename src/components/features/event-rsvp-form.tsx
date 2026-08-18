@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Button, Input } from '@/components/ui';
-import { CheckCircle, Send, Upload } from 'lucide-react';
+import { CheckCircle, Send } from 'lucide-react';
 
 interface EventRsvpFormProps {
   eventId: string;

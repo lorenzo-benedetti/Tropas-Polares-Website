@@ -1,10 +1,11 @@
-import { Calendar, FileText, Image, MessageSquare, Users, TrendingUp } from 'lucide-react';
+import { Calendar, FileText, Image, MessageSquare, Users, TrendingUp, ClipboardList } from 'lucide-react';
 import { StatsCard } from '@/components/admin/stats-card';
 import { prisma } from '@/lib/db';
+import Link from 'next/link';
 
 async function getStats() {
   try {
-    const [eventsCount, postsCount, galleryCount, messagesCount, unreadMessages, registrationsCount] =
+    const [eventsCount, postsCount, galleryCount, messagesCount, unreadMessages, registrationsCount, pendingPhotos, pendingEvents] =
       await Promise.all([
         prisma.event.count({ where: { published: true } }),
         prisma.post.count({ where: { published: true } }),
@@ -12,12 +13,13 @@ async function getStats() {
         prisma.contactMessage.count(),
         prisma.contactMessage.count({ where: { read: false } }),
         prisma.eventRegistration.count(),
+        prisma.memberPhoto.count({ where: { status: 'PENDING' } }),
+        prisma.eventRequest.count({ where: { status: 'PENDING' } }),
       ]);
 
-    return { eventsCount, postsCount, galleryCount, messagesCount, unreadMessages, registrationsCount };
+    return { eventsCount, postsCount, galleryCount, messagesCount, unreadMessages, registrationsCount, pendingPhotos, pendingEvents };
   } catch {
-    // Return zeros if database is not connected
-    return { eventsCount: 0, postsCount: 0, galleryCount: 0, messagesCount: 0, unreadMessages: 0, registrationsCount: 0 };
+    return { eventsCount: 0, postsCount: 0, galleryCount: 0, messagesCount: 0, unreadMessages: 0, registrationsCount: 0, pendingPhotos: 0, pendingEvents: 0 };
   }
 }
 
@@ -72,6 +74,26 @@ export default async function AdminDashboardPage() {
           description="Interações totais"
         />
       </div>
+
+      {/* Pending Requests Alert */}
+      {(stats.pendingPhotos > 0 || stats.pendingEvents > 0) && (
+        <Link href="/admin/solicitacoes" className="mt-6 block">
+          <div className="flex items-center gap-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 transition-all hover:border-amber-400/50 hover:bg-amber-500/10">
+            <ClipboardList size={24} className="text-amber-400" />
+            <div className="flex-1">
+              <p className="text-sm font-medium text-amber-300">Solicitações pendentes de aprovação</p>
+              <p className="text-xs text-polar-400">
+                {stats.pendingPhotos > 0 && `${stats.pendingPhotos} foto(s)`}
+                {stats.pendingPhotos > 0 && stats.pendingEvents > 0 && ' • '}
+                {stats.pendingEvents > 0 && `${stats.pendingEvents} evento(s)`}
+              </p>
+            </div>
+            <span className="rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-400">
+              {stats.pendingPhotos + stats.pendingEvents}
+            </span>
+          </div>
+        </Link>
+      )}
 
       {/* Quick Actions */}
       <div className="mt-8">

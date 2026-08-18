@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { createEventSchema } from '@/lib/validators/event';
@@ -99,6 +99,8 @@ export async function POST(request: NextRequest) {
         googleFormUrl: data.googleFormUrl || null,
         published: data.published,
         featured: data.featured,
+        recurrence: (body.recurrence as string) || null,
+        recurrenceDay: (body.recurrenceDay as string) || null,
       },
     });
 

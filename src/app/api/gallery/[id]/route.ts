@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
+import { revalidatePath } from 'next/cache';
 
 /**
  * DELETE /api/gallery/[id]
@@ -21,6 +22,8 @@ export async function DELETE(
 
     await prisma.galleryImage.delete({ where: { id: params.id } });
 
+    revalidatePath('/admin/galeria');
+    revalidatePath('/galeria');
     return apiSuccess({ message: 'Imagem removida com sucesso' });
   } catch (error) {
     console.error('DELETE /api/gallery/[id] error:', error);

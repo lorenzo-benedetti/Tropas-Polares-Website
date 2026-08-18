@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { Container, Badge } from '@/components/ui';
-import { Calendar, MapPin, Users, Clock, Share2 } from 'lucide-react';
+import { Calendar, MapPin, Users, Clock } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import { EventRsvpForm } from '@/components/features/event-rsvp-form';
 import { ShareButton } from '@/components/features/share-button';

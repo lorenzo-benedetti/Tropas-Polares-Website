@@ -32,6 +32,7 @@ model Member {
   email        String       @unique
   passwordHash String       @map("password_hash")
   phone        String?
+  role         MemberRole   @default(MEMBRO)
   active       Boolean      @default(true)
   joinedAt     DateTime     @default(now()) @map("joined_at")
   createdAt    DateTime     @default(now()) @map("created_at")
@@ -39,8 +40,16 @@ model Member {
 
   registrations EventRegistration[]
   adminMessages AdminMessage[]
+  photos        MemberPhoto[]
+  eventRequests EventRequest[]
+  ledCampaigns  Campaign[]        @relation("CampaignLeader")
+  campaignPlays CampaignPlayer[]
+  matchesAsP1   CampaignMatch[]   @relation("MatchPlayer1")
+  matchesAsP2   CampaignMatch[]   @relation("MatchPlayer2")
+  gameRatings   MemberGameRating[]
 
   @@index([active])
+  @@index([role])
   @@map("members")
 }
 
@@ -59,6 +68,8 @@ model Event {
   isPaid          Boolean  @default(false) @map("is_paid")
   published       Boolean  @default(false)
   featured        Boolean  @default(false)
+  recurrence      String?  // null=único, WEEKLY, BIWEEKLY, MONTHLY
+  recurrenceDay   String?  @map("recurrence_day") // "segunda","terça", etc.
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
@@ -88,18 +99,19 @@ model EventRegistration {
 }
 
 model Post {
-  id         String   @id @default(cuid())
+  id         String       @id @default(cuid())
   title      String
-  slug       String   @unique
-  content    String   @db.Text
+  slug       String       @unique
+  content    String       @db.Text
   excerpt    String?
-  coverImage String?  @map("cover_image")
-  tags       String[] @default([])
-  published  Boolean  @default(false)
-  featured   Boolean  @default(false)
-  authorId   String   @map("author_id")
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  coverImage String?      @map("cover_image")
+  category   PostCategory @default(NOTICIAS)
+  tags       String[]     @default([])
+  published  Boolean      @default(false)
+  featured   Boolean      @default(false)
+  authorId   String       @map("author_id")
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
 
   author User @relation(fields: [authorId], references: [id])
 
@@ -216,10 +228,191 @@ model AdminMessage {
   @@map("admin_messages")
 }
 
+// Fotos enviadas por membros (pendentes de aprovação)
+model MemberPhoto {
+  id          String      @id @default(cuid())
+  memberId    String      @map("member_id")
+  url         String
+  title       String?
+  description String?
+  status      ApprovalStatus @default(PENDING)
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
+  @@index([status])
+  @@map("member_photos")
+}
+
+// Solicitações de eventos por membros
+model EventRequest {
+  id          String      @id @default(cuid())
+  memberId    String      @map("member_id")
+  title       String
+  description String      @db.Text
+  date        String      // Data sugerida
+  time        String?     // Horário sugerido
+  status      ApprovalStatus @default(PENDING)
+  adminNotes  String?     @map("admin_notes")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
+  @@index([status])
+  @@map("event_requests")
+}
+
+// Campanhas e Ligas
+model Campaign {
+  id            String         @id @default(cuid())
+  title         String
+  slug          String         @unique
+  type          CampaignType   // CAMPAIGN or LEAGUE
+  game          String         // Nome do jogo (ex: "Warhammer 40.000")
+  description   String         @db.Text
+  rules         String?        @db.Text
+  lore          String?        @db.Text  // História da campanha
+  coverImage    String?        @map("cover_image")
+  startDate     DateTime?      @map("start_date")
+  endDate       DateTime?      @map("end_date")
+  duration      String?        // Ex: "8 semanas"
+  status        CampaignStatus @default(UPCOMING)
+  leaderId      String         @map("leader_id")
+  published     Boolean        @default(false)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  leader   Member              @relation("CampaignLeader", fields: [leaderId], references: [id])
+  players  CampaignPlayer[]
+  matches  CampaignMatch[]
+
+  @@index([status])
+  @@index([game])
+  @@index([leaderId])
+  @@map("campaigns")
+}
+
+// Jogadores registrados em uma campanha/liga
+model CampaignPlayer {
+  id          String   @id @default(cuid())
+  campaignId  String   @map("campaign_id")
+  memberId    String   @map("member_id")
+  faction     String?  // Facção/Exército do jogador
+  wins        Int      @default(0)
+  losses      Int      @default(0)
+  draws       Int      @default(0)
+  points      Int      @default(0)
+  joinedAt    DateTime @default(now()) @map("joined_at")
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  member   Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, memberId])
+  @@map("campaign_players")
+}
+
+// Partidas registradas em uma campanha/liga
+model CampaignMatch {
+  id          String   @id @default(cuid())
+  campaignId  String   @map("campaign_id")
+  player1Id   String   @map("player1_id")
+  player2Id   String   @map("player2_id")
+  winnerId    String?  @map("winner_id")  // null = empate
+  player1Score Int?    @map("player1_score")
+  player2Score Int?    @map("player2_score")
+  notes       String?
+  confirmed   Boolean  @default(false) // Oponente precisa confirmar
+  confirmedAt DateTime? @map("confirmed_at")
+  playedAt    DateTime @default(now()) @map("played_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  player1  Member   @relation("MatchPlayer1", fields: [player1Id], references: [id])
+  player2  Member   @relation("MatchPlayer2", fields: [player2Id], references: [id])
+
+  @@index([campaignId])
+  @@index([player2Id, confirmed])
+  @@map("campaign_matches")
+}
+
+// Finanças do clube (transparência para membros)
+model ClubFinance {
+  id          String      @id @default(cuid())
+  month       Int         // 1-12
+  year        Int
+  type        FinanceType // INCOME or EXPENSE
+  category    String      // "Mensalidades", "Aluguel", "Material", etc.
+  description String
+  amount      Float       // Valor em reais
+  adminId     String      @map("admin_id")
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  @@index([year, month])
+  @@index([type])
+  @@map("club_finances")
+}
+
+// MMR/Rating de cada membro por jogo
+model MemberGameRating {
+  id         String @id @default(cuid())
+  memberId   String @map("member_id")
+  game       String // Nome do jogo (ex: "Warhammer 40.000")
+  rating     Int    @default(1000) // Elo-style rating
+  wins       Int    @default(0)
+  losses     Int    @default(0)
+  draws      Int    @default(0)
+  gamesPlayed Int   @default(0) @map("games_played")
+  lastPlayedAt DateTime? @map("last_played_at")
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, game])
+  @@index([game])
+  @@index([rating])
+  @@map("member_game_ratings")
+}
+
 enum PostType {
   EVENT
   POST
   GALLERY_IMAGE
+}
+
+enum PostCategory {
+  NOTICIAS
+  WARGAMES
+  PINTURA
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MemberRole {
+  MEMBRO
+  COMISSAO_EVENTOS
+  LIDER_CAMPANHA
+}
+
+enum CampaignType {
+  CAMPAIGN
+  LEAGUE
+}
+
+enum CampaignStatus {
+  UPCOMING
+  ACTIVE
+  FINISHED
+}
+
+enum FinanceType {
+  INCOME
+  EXPENSE
 }
 
 enum PublicationStatus {

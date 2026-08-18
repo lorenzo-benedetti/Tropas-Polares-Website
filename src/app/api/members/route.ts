@@ -4,6 +4,7 @@ import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { hash } from 'bcryptjs';
 import { z } from 'zod';
 import { sendMemberWelcomeEmail } from '@/lib/email';
+import { revalidatePath } from 'next/cache';
 
 const createMemberSchema = z.object({
   name: z.string().min(2, 'Nome deve ter pelo menos 2 caracteres'),
@@ -28,6 +29,7 @@ export async function GET(request: NextRequest) {
         name: true,
         email: true,
         phone: true,
+        role: true,
         active: true,
         joinedAt: true,
         createdAt: true,
@@ -91,19 +93,27 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Send welcome email with credentials
-    const emailResult = await sendMemberWelcomeEmail(
-      data.email,
-      data.name,
-      data.email,
-      data.password
-    );
+    // Send welcome email with credentials (non-blocking)
+    let emailSent = false;
+    try {
+      const emailResult = await sendMemberWelcomeEmail(
+        data.email,
+        data.name,
+        data.email,
+        data.password
+      );
+      emailSent = emailResult.success;
+    } catch (emailError) {
+      console.error('Erro ao enviar email de boas-vindas:', emailError);
+      // Don't fail the request if email fails
+    }
 
+    revalidatePath('/admin/membros');
     return apiSuccess(
       { 
         message: 'Membro cadastrado com sucesso',
         member: { id: member.id, name: member.name, email: member.email },
-        emailSent: emailResult.success,
+        emailSent,
       },
       201,
     );

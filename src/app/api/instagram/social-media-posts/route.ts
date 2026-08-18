@@ -1,10 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { apiError, apiSuccess, requireAuth } from '@/lib/auth-helpers';
-import {
-  approveSocialMediaPost,
-  rejectSocialMediaPost,
-} from '@/lib/instagram-sync';
+
 
 /**
  * GET /api/instagram/social-media-posts

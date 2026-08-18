@@ -11,6 +11,7 @@ interface PostFormData {
   content: string;
   excerpt: string;
   coverImage: string;
+  category: string;
   tags: string[];
   published: boolean;
   featured: boolean;
@@ -33,6 +34,7 @@ export function PostForm({ initialData, isEditing = false }: PostFormProps) {
     content: initialData?.content || '',
     excerpt: initialData?.excerpt || '',
     coverImage: initialData?.coverImage || '',
+    category: initialData?.category || 'NOTICIAS',
     tags: initialData?.tags || [],
     published: initialData?.published ?? false,
     featured: initialData?.featured ?? false,
@@ -139,6 +141,7 @@ export function PostForm({ initialData, isEditing = false }: PostFormProps) {
         content: form.content,
         excerpt: form.excerpt || undefined,
         coverImage: form.coverImage || undefined,
+        category: form.category,
         tags: form.tags,
         published: form.published,
         featured: form.featured,
@@ -182,11 +185,29 @@ export function PostForm({ initialData, isEditing = false }: PostFormProps) {
             id="title"
             name="title"
             label="Título *"
-            placeholder="Título da notícia"
+            placeholder="Título do post"
             value={form.title}
             onChange={handleChange}
             required
           />
+
+          {/* Category selector */}
+          <div>
+            <label htmlFor="category" className="mb-1.5 block text-sm font-medium text-polar-300">
+              Categoria *
+            </label>
+            <select
+              id="category"
+              name="category"
+              value={form.category}
+              onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))}
+              className="w-full rounded-lg border border-navy-700 bg-navy-900 px-4 py-2.5 text-sm text-white focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+            >
+              <option value="NOTICIAS">Notícias</option>
+              <option value="WARGAMES">Wargames</option>
+              <option value="PINTURA">Pintura</option>
+            </select>
+          </div>
 
           <Textarea
             id="content"

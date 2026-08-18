@@ -17,6 +17,12 @@ async function getPosts() {
   }
 }
 
+const CATEGORY_LABELS: Record<string, string> = {
+  NOTICIAS: 'Notícias',
+  WARGAMES: 'Wargames',
+  PINTURA: 'Pintura',
+};
+
 export default async function AdminNoticiasPage() {
   const posts = await getPosts();
 
@@ -24,13 +30,13 @@ export default async function AdminNoticiasPage() {
     <div>
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Notícias</h1>
+          <h1 className="text-2xl font-bold text-white">Posts & Conteúdo</h1>
           <p className="mt-1 text-sm text-polar-400">
-            Gerencie as notícias e avisos
+            Gerencie notícias, posts de wargames e pintura
           </p>
         </div>
         <Link href="/admin/noticias/nova">
-          <Button leftIcon={<Plus size={16} />}>Nova Notícia</Button>
+          <Button leftIcon={<Plus size={16} />}>Novo Post</Button>
         </Link>
       </div>
 
@@ -49,6 +55,7 @@ export default async function AdminNoticiasPage() {
             <thead className="bg-navy-900/80">
               <tr>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Título</th>
+                <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Categoria</th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Autor</th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Data</th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Status</th>
@@ -65,6 +72,11 @@ export default async function AdminNoticiasPage() {
                         <span key={tag} className="text-xs text-polar-500">#{tag}</span>
                       ))}
                     </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="rounded-full bg-cyan-500/10 px-2 py-0.5 text-xs text-cyan-400">
+                      {CATEGORY_LABELS[(post as any).category] || 'Notícias'}
+                    </span>
                   </td>
                   <td className="px-4 py-3 text-sm text-polar-300">{post.author.name}</td>
                   <td className="px-4 py-3 text-sm text-polar-300">{formatDate(post.createdAt)}</td>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Snowflake, LogIn } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
@@ -12,6 +12,13 @@ export default function MembrosLoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  // Redirect if already logged in
+  useEffect(() => {
+    fetch('/api/member/session')
+      .then(res => { if (res.ok) router.push('/membros'); })
+      .catch(() => {});
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,6 +109,10 @@ export default function MembrosLoginPage() {
         </form>
 
         <p className="mt-6 text-center text-xs text-polar-500">
+          <Link href="/membros/esqueci-senha" className="text-cyan-400 hover:underline">
+            Esqueci minha senha
+          </Link>
+          {' • '}
           O cadastro é feito pela diretoria.{' '}
           <Link href="/contato" className="text-cyan-400 hover:underline">
             Entre em contato

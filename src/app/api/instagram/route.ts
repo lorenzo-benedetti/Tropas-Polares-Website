@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiError, apiSuccess } from '@/lib/auth-helpers';
+import { apiSuccess } from '@/lib/auth-helpers';
 
 /**
  * GET /api/instagram

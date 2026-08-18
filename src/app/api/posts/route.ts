@@ -81,6 +81,7 @@ export async function POST(request: NextRequest) {
         content: data.content,
         excerpt,
         coverImage: data.coverImage || null,
+        category: data.category,
         tags: data.tags,
         published: data.published,
         featured: data.featured,

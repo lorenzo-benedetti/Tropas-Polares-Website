@@ -25,7 +25,7 @@ export function InstagramSyncButton() {
       const data = await response.json();
 
       if (!response.ok) {
-        toast('error', 'Erro ao sincronizar', data.error || 'Erro desconhecido');
+        toast('Erro ao sincronizar', 'error', data.error || 'Erro desconhecido');
         return;
       }
 
@@ -33,14 +33,14 @@ export function InstagramSyncButton() {
       const errors = data.data?.errors || [];
 
       toast(
-        'success',
         'Sincronização concluída',
+        'success',
         `${syncedCount} imagens sincronizadas${errors.length > 0 ? ` (${errors.length} erros)` : ''}`,
       );
     } catch (error) {
       toast(
-        'error',
         'Erro ao sincronizar',
+        'error',
         error instanceof Error ? error.message : 'Erro desconhecido',
       );
     } finally {

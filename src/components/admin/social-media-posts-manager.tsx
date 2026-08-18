@@ -39,7 +39,7 @@ export function SocialMediaPostsManager() {
       }
     } catch (error) {
       console.error('Erro ao carregar posts:', error);
-      toast('error', 'Erro', 'Erro ao carregar posts pendentes');
+      toast('Erro', 'error', 'Erro ao carregar posts pendentes');
     } finally {
       setIsLoading(false);
     }
@@ -62,14 +62,14 @@ export function SocialMediaPostsManager() {
 
       if (response.ok) {
         setPosts(posts.filter((p) => p.id !== postId));
-        toast('success', 'Sucesso', 'Post publicado no Instagram!');
+        toast('Sucesso', 'success', 'Post publicado no Instagram!');
       } else {
-        toast('error', 'Erro', data.error || 'Erro ao aprovar');
+        toast('Erro', 'error', data.error || 'Erro ao aprovar');
       }
     } catch (error) {
       toast(
-        'error',
         'Erro',
+        'error',
         error instanceof Error ? error.message : 'Erro desconhecido',
       );
     } finally {
@@ -94,14 +94,14 @@ export function SocialMediaPostsManager() {
 
       if (response.ok) {
         setPosts(posts.filter((p) => p.id !== postId));
-        toast('success', 'Sucesso', 'Post rejeitado e removido');
+        toast('Sucesso', 'success', 'Post rejeitado e removido');
       } else {
-        toast('error', 'Erro', data.error || 'Erro ao rejeitar');
+        toast('Erro', 'error', data.error || 'Erro ao rejeitar');
       }
     } catch (error) {
       toast(
-        'error',
         'Erro',
+        'error',
         error instanceof Error ? error.message : 'Erro desconhecido',
       );
     } finally {

@@ -25,18 +25,33 @@ export const SITE_CONFIG = {
     whatsapp: 'https://wa.me/5541999999999', // Substituir pelo número real
   },
   googleMapsEmbed:
-    'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3602.5!2d-49.26!3d-25.43!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zMjXCsDI1JzQ4LjAiUyA0OcKwMTUnMzYuMCJX!5e0!3m2!1spt-BR!2sbr',
+    'https://maps.google.com/maps?q=R.+Mal.+Deodoro,+2413+-+Centro,+Curitiba+-+PR,+80045-235&t=&z=17&ie=UTF8&iwloc=&output=embed',
 } as const;
 
-export const NAV_LINKS = [
+export type NavLink = {
+  label: string;
+  href: string;
+  children?: { label: string; href: string; description?: string }[];
+};
+
+export const NAV_LINKS: NavLink[] = [
   { label: 'Início', href: '/' },
   { label: 'Eventos', href: '/eventos' },
-  { label: 'Notícias', href: '/noticias' },
+  {
+    label: 'Comunidade',
+    href: '#',
+    children: [
+      { label: 'Wargames', href: '/wargames', description: 'Jogos e universos que jogamos' },
+      { label: 'Pintura', href: '/pintura', description: 'Técnicas e dicas de pintura' },
+      { label: 'Campanhas', href: '/campanhas', description: 'Ligas e campanhas ativas' },
+      { label: 'Notícias', href: '/noticias', description: 'Avisos e novidades do clube' },
+    ],
+  },
   { label: 'Galeria', href: '/galeria' },
   { label: 'Quem Somos', href: '/quem-somos' },
   { label: 'Contato', href: '/contato' },
   { label: 'Membros', href: '/membros/login' },
-] as const;
+];
 
 export const GALLERY_CATEGORIES = [
   { value: 'all', label: 'Todos' },

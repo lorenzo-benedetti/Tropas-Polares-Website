@@ -19,6 +19,8 @@ interface EventFormData {
   price: string;
   published: boolean;
   featured: boolean;
+  recurrence: string;
+  recurrenceDay: string;
 }
 
 interface EventFormProps {
@@ -45,6 +47,8 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
     price: initialData?.price || '',
     published: initialData?.published ?? false,
     featured: initialData?.featured ?? false,
+    recurrence: initialData?.recurrence || '',
+    recurrenceDay: initialData?.recurrenceDay || '',
   });
 
   const handleChange = (
@@ -137,6 +141,8 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
         price: form.isPaid && form.price ? parseFloat(form.price) : 0,
         published: form.published,
         featured: form.featured,
+        recurrence: form.recurrence || null,
+        recurrenceDay: form.recurrenceDay || null,
       };
 
       const url = isEditing
@@ -276,6 +282,44 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
               onChange={handleChange}
               required
             />
+          </div>
+
+          {/* Recurrence */}
+          <div className="rounded-lg border border-navy-800 bg-navy-900/30 p-4 space-y-3">
+            <label className="text-sm font-medium text-polar-300">Recorrência</label>
+            <select
+              name="recurrence"
+              value={form.recurrence}
+              onChange={(e) => setForm((prev) => ({ ...prev, recurrence: e.target.value }))}
+              className="w-full rounded-lg border border-navy-700 bg-navy-900 px-4 py-2.5 text-sm text-white focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+            >
+              <option value="">Evento único</option>
+              <option value="WEEKLY">Semanal</option>
+              <option value="BIWEEKLY">Quinzenal</option>
+              <option value="MONTHLY">Mensal</option>
+            </select>
+            {form.recurrence && (
+              <select
+                name="recurrenceDay"
+                value={form.recurrenceDay}
+                onChange={(e) => setForm((prev) => ({ ...prev, recurrenceDay: e.target.value }))}
+                className="w-full rounded-lg border border-navy-700 bg-navy-900 px-4 py-2.5 text-sm text-white focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+              >
+                <option value="">Dia da semana...</option>
+                <option value="segunda">Segunda-feira</option>
+                <option value="terca">Terça-feira</option>
+                <option value="quarta">Quarta-feira</option>
+                <option value="quinta">Quinta-feira</option>
+                <option value="sexta">Sexta-feira</option>
+                <option value="sabado">Sábado</option>
+                <option value="domingo">Domingo</option>
+              </select>
+            )}
+            {form.recurrence && (
+              <p className="text-xs text-polar-500">
+                Ex: &quot;Quinta da Pintura&quot; — evento que ocorre toda semana na quinta-feira.
+              </p>
+            )}
           </div>
 
           <Input
