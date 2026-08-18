@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return apiSuccess(adminMessage, 'Mensagem enviada com sucesso', 201);
+    return apiSuccess(adminMessage, 'Mensagem enviada com sucesso');
   } catch (error: any) {
     console.error('POST /api/admin/messages error:', error);
     return apiError(error.message || 'Erro ao enviar mensagem', 500);
