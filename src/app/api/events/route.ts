@@ -99,10 +99,45 @@ export async function POST(request: NextRequest) {
         googleFormUrl: data.googleFormUrl || null,
         published: data.published,
         featured: data.featured,
+        membersOnly: body.membersOnly || false,
         recurrence: (body.recurrence as string) || null,
         recurrenceDay: (body.recurrenceDay as string) || null,
       },
     });
+
+    // If recurring, create additional occurrences (up to 8 total)
+    const recurrence = body.recurrence as string;
+    if (recurrence && data.date) {
+      const baseDate = new Date(data.date);
+      const daysInterval = recurrence === 'WEEKLY' ? 7 : recurrence === 'BIWEEKLY' ? 14 : 30;
+      const maxOccurrences = 7; // 7 more (8 total with the first)
+
+      for (let i = 1; i <= maxOccurrences; i++) {
+        const nextDate = new Date(baseDate);
+        nextDate.setDate(nextDate.getDate() + (daysInterval * i));
+
+        const occSlug = `${slug}-${i + 1}`;
+
+        await prisma.event.create({
+          data: {
+            title: data.title,
+            slug: occSlug,
+            description: data.description,
+            date: nextDate,
+            time: data.time,
+            location: data.location,
+            coverImage: data.coverImage || null,
+            maxParticipants: data.maxParticipants || null,
+            googleFormUrl: data.googleFormUrl || null,
+            published: data.published,
+            featured: false,
+            membersOnly: body.membersOnly || false,
+            recurrence: recurrence,
+            recurrenceDay: (body.recurrenceDay as string) || null,
+          },
+        }).catch(() => {}); // Ignore slug conflicts
+      }
+    }
 
     return apiSuccess(event, 201);
   } catch (error) {

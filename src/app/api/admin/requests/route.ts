@@ -71,13 +71,13 @@ export async function PATCH(request: NextRequest) {
         data: { status: newStatus },
       });
 
-      // If approved, add to gallery
+      // If approved, add to gallery with admin-defined title and category
       if (action === 'approve') {
         await prisma.galleryImage.create({
           data: {
             url: photo.url,
-            title: photo.title,
-            category: 'miniaturas',
+            title: body.photoTitle || photo.title || 'Sem título',
+            category: body.photoCategory || 'miniaturas',
           },
         });
       }

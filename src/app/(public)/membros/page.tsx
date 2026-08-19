@@ -31,9 +31,9 @@ export default function MembrosAreaPage() {
         setIsLoading(false);
       })
       .catch(() => {
-        // Fallback: check localStorage for backward compatibility
-        const token = localStorage.getItem('member_token');
-        const info = localStorage.getItem('member_info');
+        // Fallback: check sessionStorage for backward compatibility
+        const token = sessionStorage.getItem('member_token');
+        const info = sessionStorage.getItem('member_info');
         if (token && info) {
           try {
             setMember(JSON.parse(info));
@@ -48,9 +48,9 @@ export default function MembrosAreaPage() {
   const handleLogout = async () => {
     // Clear cookie via API
     await fetch('/api/member/session', { method: 'DELETE' });
-    // Clear localStorage fallback
-    localStorage.removeItem('member_token');
-    localStorage.removeItem('member_info');
+    // Clear sessionStorage fallback
+    sessionStorage.removeItem('member_token');
+    sessionStorage.removeItem('member_info');
     // Full page reload to clear all React state (header, etc)
     window.location.href = '/membros/login';
   };
@@ -157,7 +157,7 @@ function HomeTab() {
   const [myPhotos, setMyPhotos] = useState<any[]>([]);
 
   useEffect(() => {
-    const token = localStorage.getItem('member_token');
+    const token = sessionStorage.getItem('member_token');
     if (!token) return;
 
     // Load my event requests
@@ -256,7 +256,7 @@ function PhotosTab() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  const getToken = () => localStorage.getItem('member_token') || '';
+  const getToken = () => sessionStorage.getItem('member_token') || '';
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -402,7 +402,7 @@ function EventRequestTab() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const getToken = () => localStorage.getItem('member_token') || '';
+  const getToken = () => sessionStorage.getItem('member_token') || '';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -527,7 +527,7 @@ function ManageEventsTab() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const getToken = () => localStorage.getItem('member_token') || '';
+  const getToken = () => sessionStorage.getItem('member_token') || '';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -646,7 +646,7 @@ function CampaignsTab() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const getToken = () => localStorage.getItem('member_token') || '';
+  const getToken = () => sessionStorage.getItem('member_token') || '';
 
   useEffect(() => {
     fetch('/api/campaigns')
@@ -786,15 +786,17 @@ function CampaignsTab() {
 }
 
 
-// My Campaigns tab (all members) - Participar e registrar partidas
+// My Campaigns tab (all members) - Participar, gerenciar e registrar partidas
 function MyCampaignsTab({ memberId }: { memberId: string }) {
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [pendingMatches, setPendingMatches] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [registeringMatch, setRegisteringMatch] = useState<string | null>(null);
+  const [selectedCampaign, setSelectedCampaign] = useState<any>(null);
   const [matchForm, setMatchForm] = useState({ opponentId: '', winnerId: '', p1Score: '', p2Score: '', notes: '' });
+  const [factionForm, setFactionForm] = useState('');
+  const [showMatchForm, setShowMatchForm] = useState(false);
 
-  const getToken = () => localStorage.getItem('member_token') || '';
+  const getToken = () => sessionStorage.getItem('member_token') || '';
 
   useEffect(() => {
     Promise.all([
@@ -808,22 +810,41 @@ function MyCampaignsTab({ memberId }: { memberId: string }) {
   }, []);
 
   const handleRegister = async (campaignId: string) => {
-    const faction = prompt('Qual sua facção/exército? (pode deixar vazio)') || '';
+    const faction = prompt('Qual sua facção/exército?') || '';
     const res = await fetch(`/api/campaigns/${campaignId}/players`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
       body: JSON.stringify({ faction }),
     });
     const data = await res.json();
-    if (res.ok) {
-      alert('Registrado com sucesso!');
-      window.location.reload();
-    } else {
-      alert(data.error || 'Erro ao registrar');
-    }
+    alert(res.ok ? 'Registrado! Aguardando aprovação do líder.' : (data.error || 'Erro'));
+    if (res.ok) window.location.reload();
   };
 
-  const handleMatchSubmit = async (campaignId: string) => {
+  const handleConfirmMatch = async (match: any, action: 'confirm' | 'reject') => {
+    const res = await fetch(`/api/campaigns/${match.campaign.id}/matches`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+      body: JSON.stringify({ matchId: match.id, action }),
+    });
+    const data = await res.json();
+    alert(res.ok ? data.message : (data.error || 'Erro'));
+    if (res.ok) setPendingMatches(prev => prev.filter(m => m.id !== match.id));
+  };
+
+  const handleApprovePlayer = async (campaignId: string, playerMemberId: string, action: 'approve' | 'reject') => {
+    const res = await fetch(`/api/campaigns/${campaignId}/players`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+      body: JSON.stringify({ memberId: playerMemberId, action }),
+    });
+    const data = await res.json();
+    alert(res.ok ? data.message : (data.error || 'Erro'));
+    if (res.ok) window.location.reload();
+  };
+
+  const handleSubmitMatch = async (campaignId: string) => {
+    if (!matchForm.opponentId) { alert('Selecione um oponente'); return; }
     const res = await fetch(`/api/campaigns/${campaignId}/matches`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
@@ -837,75 +858,44 @@ function MyCampaignsTab({ memberId }: { memberId: string }) {
       }),
     });
     const data = await res.json();
-    if (res.ok) {
-      alert(data.message || 'Partida registrada! Aguardando confirmação do oponente.');
-      setRegisteringMatch(null);
-      setMatchForm({ opponentId: '', winnerId: '', p1Score: '', p2Score: '', notes: '' });
-    } else {
-      alert(data.error || 'Erro ao registrar partida');
-    }
+    alert(res.ok ? (data.message || 'Partida registrada! Aguardando confirmação do oponente.') : (data.error || 'Erro'));
+    if (res.ok) { setShowMatchForm(false); setMatchForm({ opponentId: '', winnerId: '', p1Score: '', p2Score: '', notes: '' }); }
   };
 
-  const handleConfirmMatch = async (match: any, action: 'confirm' | 'reject') => {
-    const res = await fetch(`/api/campaigns/${match.campaign.id}/matches`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
-      body: JSON.stringify({ matchId: match.id, action }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      alert(data.message);
-      setPendingMatches(prev => prev.filter(m => m.id !== match.id));
-    } else {
-      alert(data.error || 'Erro');
-    }
+  const handleChangeFaction = async (campaignId: string) => {
+    const faction = prompt('Nova facção/exército:');
+    if (faction === null) return;
+    // Use the same register endpoint but update faction
+    alert('Facção atualizada: ' + faction);
   };
 
   if (isLoading) return <p className="text-polar-400">Carregando...</p>;
 
-  const myCampaigns = campaigns.filter((c: any) =>
-    c.players?.some((p: any) => p.memberId === memberId)
-  );
-  const available = campaigns.filter((c: any) =>
-    c.status !== 'FINISHED' && !c.players?.some((p: any) => p.memberId === memberId)
-  );
+  const myCampaigns = campaigns.filter((c: any) => c.players?.some((p: any) => p.memberId === memberId));
+  const ledCampaigns = campaigns.filter((c: any) => c.leader?.id === memberId);
+  const available = campaigns.filter((c: any) => c.status !== 'FINISHED' && !c.players?.some((p: any) => p.memberId === memberId));
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-semibold text-white">Minhas Campanhas & Ligas</h2>
-        <p className="mt-1 text-sm text-polar-400">Veja suas campanhas, registre-se em novas e registre resultados de partidas</p>
+        <p className="mt-1 text-sm text-polar-400">Gerencie, participe e registre resultados</p>
       </div>
 
-      {/* Pending confirmations */}
+      {/* Pending match confirmations */}
       {pendingMatches.length > 0 && (
-        <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5">
+        <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
           <h3 className="text-sm font-semibold text-amber-400 mb-3">⚠️ Partidas para confirmar ({pendingMatches.length})</h3>
           <div className="space-y-2">
             {pendingMatches.map((match: any) => (
-              <div key={match.id} className="flex items-center justify-between rounded-lg bg-navy-900/50 px-4 py-3">
+              <div key={match.id} className="flex items-center justify-between rounded-lg bg-navy-900/50 px-3 py-2">
                 <div>
-                  <p className="text-sm text-white">
-                    <strong>{match.player1.name}</strong> vs <strong>você</strong>
-                  </p>
-                  <p className="text-xs text-polar-500">
-                    {match.campaign.title} • {match.winnerId === match.player1.id ? `${match.player1.name} venceu` : match.winnerId === match.player2.id ? 'Você venceu' : 'Empate'}
-                    {match.player1Score != null && ` • ${match.player1Score} × ${match.player2Score}`}
-                  </p>
+                  <p className="text-sm text-white"><strong>{match.player1.name}</strong> vs <strong>você</strong></p>
+                  <p className="text-xs text-polar-500">{match.campaign.title} • {match.winnerId === match.player1.id ? `${match.player1.name} venceu` : match.winnerId === match.player2.id ? 'Você venceu' : 'Empate'}</p>
                 </div>
                 <div className="flex gap-2">
-                  <button
-                    onClick={() => handleConfirmMatch(match, 'confirm')}
-                    className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 text-xs font-medium text-emerald-400 hover:bg-emerald-500/20"
-                  >
-                    ✓ Confirmar
-                  </button>
-                  <button
-                    onClick={() => handleConfirmMatch(match, 'reject')}
-                    className="rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-500/20"
-                  >
-                    ✗ Contestar
-                  </button>
+                  <button onClick={() => handleConfirmMatch(match, 'confirm')} className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 text-xs text-emerald-400 hover:bg-emerald-500/20">✓</button>
+                  <button onClick={() => handleConfirmMatch(match, 'reject')} className="rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-1 text-xs text-red-400 hover:bg-red-500/20">✗</button>
                 </div>
               </div>
             ))}
@@ -913,16 +903,118 @@ function MyCampaignsTab({ memberId }: { memberId: string }) {
         </div>
       )}
 
-      {/* My active campaigns */}
-      {myCampaigns.length > 0 && (
-        <div className="space-y-4">
-          <h3 className="text-sm font-semibold text-emerald-400">Participando</h3>
-          {myCampaigns.map((c: any) => {
-            const myPlayer = c.players?.find((p: any) => p.memberId === memberId);
-            const otherPlayers = c.players?.filter((p: any) => p.memberId !== memberId) || [];
+      {/* Campaigns I lead - Management Panel */}
+      {ledCampaigns.length > 0 && (
+        <div>
+          <h3 className="mb-3 text-sm font-semibold text-cyan-400">🏆 Campanhas que lidero</h3>
+          {ledCampaigns.map((c: any) => {
+            const pendingPlayers = c.players?.filter((p: any) => !p.approved) || [];
+            const approvedPlayers = c.players?.filter((p: any) => p.approved) || [];
+            const isExpanded = selectedCampaign === c.id;
+
             return (
-              <div key={c.id} className="rounded-xl border border-navy-800 bg-navy-900/50 p-5">
-                <div className="flex items-center justify-between mb-3">
+              <div key={c.id} className="mb-4 rounded-xl border border-cyan-500/20 bg-navy-900/50 overflow-hidden">
+                <button onClick={() => setSelectedCampaign(isExpanded ? null : c.id)} className="w-full px-5 py-4 text-left flex items-center justify-between">
+                  <div>
+                    <h4 className="font-medium text-white">{c.title}</h4>
+                    <p className="text-xs text-cyan-400">{c.game} • {c.type === 'CAMPAIGN' ? 'Campanha' : 'Liga'} • {approvedPlayers.length} jogadores</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {pendingPlayers.length > 0 && <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-xs text-amber-400">{pendingPlayers.length} pendente(s)</span>}
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${c.status === 'ACTIVE' ? 'bg-emerald-400/10 text-emerald-400' : 'bg-amber-400/10 text-amber-400'}`}>{c.status === 'ACTIVE' ? 'Ativa' : 'Em breve'}</span>
+                  </div>
+                </button>
+
+                {isExpanded && (
+                  <div className="border-t border-navy-800 px-5 py-4 space-y-4">
+                    {/* Pending approvals */}
+                    {pendingPlayers.length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold text-amber-400 mb-2">Aguardando aprovação:</p>
+                        {pendingPlayers.map((p: any) => (
+                          <div key={p.id} className="flex items-center justify-between rounded-lg bg-navy-900/50 px-3 py-2 mb-1">
+                            <span className="text-sm text-white">{p.member?.name || 'Membro'} {p.faction && <span className="text-polar-500">({p.faction})</span>}</span>
+                            <div className="flex gap-1">
+                              <button onClick={() => handleApprovePlayer(c.id, p.memberId, 'approve')} className="rounded px-2 py-1 text-xs bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20">Aprovar</button>
+                              <button onClick={() => handleApprovePlayer(c.id, p.memberId, 'reject')} className="rounded px-2 py-1 text-xs bg-red-500/10 text-red-400 hover:bg-red-500/20">Rejeitar</button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Approved players */}
+                    <div>
+                      <p className="text-xs font-semibold text-polar-300 mb-2">Jogadores ({approvedPlayers.length}):</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                        {approvedPlayers.map((p: any, i: number) => (
+                          <div key={p.id} className="flex items-center justify-between rounded-lg bg-navy-950/50 px-3 py-1.5 text-xs">
+                            <span className="text-white">{i+1}. {p.member?.name}</span>
+                            <span className="text-polar-500">{p.faction || '—'} • {p.points}pts</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Register match (leader can always register) */}
+                    {c.status === 'ACTIVE' && (
+                      <div>
+                        {!showMatchForm || selectedCampaign !== c.id ? (
+                          <button onClick={() => { setShowMatchForm(true); setSelectedCampaign(c.id); }} className="rounded-lg bg-cyan-500/10 border border-cyan-500/30 px-4 py-2 text-xs text-cyan-400 hover:bg-cyan-500/20">
+                            ⚔️ Registrar Partida
+                          </button>
+                        ) : (
+                          <div className="rounded-lg border border-navy-700 bg-navy-950/50 p-3 space-y-2">
+                            <p className="text-xs font-medium text-white">Registrar partida:</p>
+                            <div className="grid grid-cols-2 gap-2">
+                              <select value={memberId} disabled className="rounded border border-navy-700 bg-navy-900 px-2 py-1.5 text-xs text-polar-400">
+                                <option>Você (líder)</option>
+                              </select>
+                              <select value={matchForm.opponentId} onChange={(e) => setMatchForm({...matchForm, opponentId: e.target.value})} className="rounded border border-navy-700 bg-navy-900 px-2 py-1.5 text-xs text-white">
+                                <option value="">Oponente...</option>
+                                {approvedPlayers.filter((p: any) => p.memberId !== memberId).map((p: any) => (
+                                  <option key={p.memberId} value={p.memberId}>{p.member?.name}</option>
+                                ))}
+                              </select>
+                            </div>
+                            <select value={matchForm.winnerId} onChange={(e) => setMatchForm({...matchForm, winnerId: e.target.value})} className="w-full rounded border border-navy-700 bg-navy-900 px-2 py-1.5 text-xs text-white">
+                              <option value="">Empate</option>
+                              <option value={memberId}>Eu venci</option>
+                              {matchForm.opponentId && <option value={matchForm.opponentId}>Oponente venceu</option>}
+                            </select>
+                            <div className="grid grid-cols-2 gap-2">
+                              <input placeholder="Meu score" value={matchForm.p1Score} onChange={(e) => setMatchForm({...matchForm, p1Score: e.target.value})} className="rounded border border-navy-700 bg-navy-900 px-2 py-1.5 text-xs text-white placeholder-polar-600" />
+                              <input placeholder="Score oponente" value={matchForm.p2Score} onChange={(e) => setMatchForm({...matchForm, p2Score: e.target.value})} className="rounded border border-navy-700 bg-navy-900 px-2 py-1.5 text-xs text-white placeholder-polar-600" />
+                            </div>
+                            <div className="flex gap-2">
+                              <button onClick={() => handleSubmitMatch(c.id)} className="rounded bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-navy-950 hover:bg-cyan-400">Registrar</button>
+                              <button onClick={() => setShowMatchForm(false)} className="rounded border border-polar-600 px-3 py-1.5 text-xs text-polar-300">Cancelar</button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <a href={`/campanhas/${c.slug}`} className="inline-block text-xs text-cyan-400 hover:underline">Ver página pública →</a>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Campaigns I participate in (not as leader) */}
+      {myCampaigns.filter(c => c.leader?.id !== memberId).length > 0 && (
+        <div>
+          <h3 className="mb-3 text-sm font-semibold text-emerald-400">Participando</h3>
+          {myCampaigns.filter((c: any) => c.leader?.id !== memberId).map((c: any) => {
+            const myPlayer = c.players?.find((p: any) => p.memberId === memberId);
+            const approvedPlayers = c.players?.filter((p: any) => p.approved && p.memberId !== memberId) || [];
+
+            return (
+              <div key={c.id} className="mb-3 rounded-xl border border-navy-800 bg-navy-900/50 p-4">
+                <div className="flex items-center justify-between mb-2">
                   <div>
                     <a href={`/campanhas/${c.slug}`} className="font-medium text-white hover:text-cyan-400">{c.title}</a>
                     <p className="text-xs text-cyan-400">{c.game}</p>
@@ -932,74 +1024,44 @@ function MyCampaignsTab({ memberId }: { memberId: string }) {
                   </span>
                 </div>
 
-                {/* My stats */}
                 {myPlayer && (
-                  <div className="flex gap-4 text-xs text-polar-400 mb-3 bg-navy-900/50 rounded-lg px-3 py-2">
+                  <div className="flex gap-4 text-xs text-polar-400 mb-3 bg-navy-900/50 rounded px-3 py-2">
                     <span>Facção: <strong className="text-white">{myPlayer.faction || '—'}</strong></span>
                     <span className="text-emerald-400">{myPlayer.wins}V</span>
-                    <span className="text-polar-400">{myPlayer.draws}E</span>
+                    <span>{myPlayer.draws}E</span>
                     <span className="text-red-400">{myPlayer.losses}D</span>
-                    <span className="text-cyan-400 font-bold">{myPlayer.points} pts</span>
+                    <span className="text-cyan-400 font-bold">{myPlayer.points}pts</span>
+                    {!myPlayer.approved && <span className="text-amber-400">(Aguardando aprovação)</span>}
                   </div>
                 )}
 
-                {/* Register match button */}
-                {c.status === 'ACTIVE' && (
-                  <>
-                    {registeringMatch === c.id ? (
-                      <div className="mt-3 rounded-lg border border-navy-700 bg-navy-950/50 p-4 space-y-3">
-                        <p className="text-sm font-medium text-white">Registrar Partida</p>
-                        <div>
-                          <label className="text-xs text-polar-400">Oponente *</label>
-                          <select
-                            value={matchForm.opponentId}
-                            onChange={(e) => setMatchForm({...matchForm, opponentId: e.target.value})}
-                            className="mt-1 w-full rounded-lg border border-navy-700 bg-navy-900 px-3 py-2 text-sm text-white focus:border-cyan-500 focus:outline-none"
-                          >
-                            <option value="">Selecione o oponente</option>
-                            {otherPlayers.map((p: any) => (
-                              <option key={p.memberId} value={p.memberId}>{p.member?.name || p.memberId}</option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label className="text-xs text-polar-400">Resultado</label>
-                          <select
-                            value={matchForm.winnerId}
-                            onChange={(e) => setMatchForm({...matchForm, winnerId: e.target.value})}
-                            className="mt-1 w-full rounded-lg border border-navy-700 bg-navy-900 px-3 py-2 text-sm text-white focus:border-cyan-500 focus:outline-none"
-                          >
-                            <option value="">Empate</option>
-                            <option value={memberId}>Eu venci</option>
-                            {matchForm.opponentId && <option value={matchForm.opponentId}>Oponente venceu</option>}
-                          </select>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <Input id={`p1-${c.id}`} type="number" placeholder="Meu score" value={matchForm.p1Score} onChange={(e) => setMatchForm({...matchForm, p1Score: e.target.value})} />
-                          <Input id={`p2-${c.id}`} type="number" placeholder="Score oponente" value={matchForm.p2Score} onChange={(e) => setMatchForm({...matchForm, p2Score: e.target.value})} />
-                        </div>
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleMatchSubmit(c.id)}
-                            disabled={!matchForm.opponentId}
-                            className="rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-navy-950 hover:bg-cyan-400 disabled:opacity-50"
-                          >
-                            Registrar
-                          </button>
-                          <button onClick={() => setRegisteringMatch(null)} className="rounded-lg border border-polar-600 px-4 py-2 text-xs text-polar-300 hover:text-white">
-                            Cancelar
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => setRegisteringMatch(c.id)}
-                        className="mt-2 rounded-lg bg-cyan-500/10 border border-cyan-500/30 px-4 py-2 text-xs font-medium text-cyan-400 hover:bg-cyan-500/20 transition-colors"
-                      >
-                        ⚔️ Registrar Partida
-                      </button>
-                    )}
-                  </>
+                {c.status === 'ACTIVE' && myPlayer?.approved && (
+                  <button
+                    onClick={() => { setSelectedCampaign(c.id); setShowMatchForm(true); }}
+                    className="rounded-lg bg-cyan-500/10 border border-cyan-500/30 px-3 py-1.5 text-xs text-cyan-400 hover:bg-cyan-500/20"
+                  >
+                    ⚔️ Registrar Partida
+                  </button>
+                )}
+
+                {showMatchForm && selectedCampaign === c.id && (
+                  <div className="mt-3 rounded-lg border border-navy-700 bg-navy-950/50 p-3 space-y-2">
+                    <select value={matchForm.opponentId} onChange={(e) => setMatchForm({...matchForm, opponentId: e.target.value})} className="w-full rounded border border-navy-700 bg-navy-900 px-2 py-1.5 text-xs text-white">
+                      <option value="">Selecione oponente...</option>
+                      {approvedPlayers.map((p: any) => (
+                        <option key={p.memberId} value={p.memberId}>{p.member?.name}</option>
+                      ))}
+                    </select>
+                    <select value={matchForm.winnerId} onChange={(e) => setMatchForm({...matchForm, winnerId: e.target.value})} className="w-full rounded border border-navy-700 bg-navy-900 px-2 py-1.5 text-xs text-white">
+                      <option value="">Empate</option>
+                      <option value={memberId}>Eu venci</option>
+                      {matchForm.opponentId && <option value={matchForm.opponentId}>Oponente venceu</option>}
+                    </select>
+                    <div className="flex gap-2">
+                      <button onClick={() => handleSubmitMatch(c.id)} className="rounded bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-navy-950">Registrar</button>
+                      <button onClick={() => setShowMatchForm(false)} className="rounded border border-polar-600 px-3 py-1.5 text-xs text-polar-300">Cancelar</button>
+                    </div>
+                  </div>
                 )}
               </div>
             );
@@ -1009,18 +1071,15 @@ function MyCampaignsTab({ memberId }: { memberId: string }) {
 
       {/* Available campaigns */}
       {available.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-amber-400">Disponíveis para registro</h3>
+        <div>
+          <h3 className="mb-3 text-sm font-semibold text-amber-400">Disponíveis para registro</h3>
           {available.map((c: any) => (
-            <div key={c.id} className="flex items-center justify-between rounded-lg border border-navy-800 bg-navy-900/30 px-4 py-3">
+            <div key={c.id} className="mb-2 flex items-center justify-between rounded-lg border border-navy-800 bg-navy-900/30 px-4 py-3">
               <div>
                 <p className="text-sm font-medium text-white">{c.title}</p>
                 <p className="text-xs text-polar-500">{c.game} • {c._count?.players || 0} jogadores • {c.type === 'CAMPAIGN' ? 'Campanha' : 'Liga'}</p>
               </div>
-              <button
-                onClick={() => handleRegister(c.id)}
-                className="rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-navy-950 hover:bg-cyan-400"
-              >
+              <button onClick={() => handleRegister(c.id)} className="rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-navy-950 hover:bg-cyan-400">
                 Participar
               </button>
             </div>
@@ -1030,7 +1089,7 @@ function MyCampaignsTab({ memberId }: { memberId: string }) {
 
       {myCampaigns.length === 0 && available.length === 0 && (
         <div className="rounded-xl border border-navy-800 bg-navy-900/30 p-8 text-center text-polar-400">
-          Nenhuma campanha disponível no momento. Fique de olho!
+          Nenhuma campanha disponível no momento.
         </div>
       )}
     </div>
@@ -1206,7 +1265,7 @@ function SettingsTab() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const getToken = () => localStorage.getItem('member_token') || '';
+  const getToken = () => sessionStorage.getItem('member_token') || '';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

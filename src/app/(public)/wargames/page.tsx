@@ -1,23 +1,21 @@
 import { prisma } from '@/lib/db';
 import { Container, SectionTitle } from '@/components/ui';
-import { Users, ArrowRight } from 'lucide-react';
+import { ArrowRight, Sword } from 'lucide-react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { WARGAMES_DATA } from '@/lib/data/wargames';
 
 export const metadata: Metadata = {
   title: 'Wargames | Tropas Polares',
-  description: 'Conheça os wargames que jogamos na Tropas Polares. Universos, regras e comunidade.',
+  description: 'Conheça os wargames que jogamos na Tropas Polares.',
 };
 
 async function getWargamePosts() {
   try {
-    const posts = await prisma.post.findMany({
+    return await prisma.post.findMany({
       where: { published: true, category: 'WARGAMES' },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
       include: { author: { select: { name: true } } },
     });
-    return posts;
   } catch {
     return [];
   }
@@ -37,29 +35,30 @@ export default async function WargamesPage() {
         <div className="mx-auto mb-12 max-w-3xl text-center">
           <p className="text-base text-polar-300 leading-relaxed">
             Na Tropas Polares jogamos diversos sistemas de wargame com miniaturas.
-            Cada jogo tem seu próprio universo, regras e comunidade. Clique em um
-            jogo para saber mais sobre ele!
+            Cada jogo tem seu próprio universo, regras e comunidade.
           </p>
         </div>
 
-        {/* Dynamic posts from admin */}
-        {posts.length > 0 && (
-          <div className="mb-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {posts.length === 0 ? (
+          <div className="rounded-xl border border-navy-800 bg-navy-900/50 p-12 text-center">
+            <Sword className="mx-auto h-12 w-12 text-polar-600" />
+            <p className="mt-4 text-lg text-polar-300">Nenhum post de wargame publicado ainda</p>
+            <p className="mt-2 text-sm text-polar-500">Em breve teremos conteúdo por aqui!</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {posts.map((post) => (
               <Link
                 key={post.id}
-                href={`/noticias/${post.slug}`}
+                href={`/wargames/${post.slug}`}
                 className="group flex flex-col rounded-xl border border-navy-800 bg-navy-900/50 overflow-hidden transition-all duration-300 hover:border-cyan-500/30 hover:shadow-polar hover:-translate-y-1"
               >
-                <div className="h-40 bg-gradient-to-br from-emerald-900/30 to-cyan-900/20 relative overflow-hidden">
+                <div className="h-44 bg-gradient-to-br from-red-900/30 to-orange-900/20 relative overflow-hidden">
                   {post.coverImage ? (
-                    <div
-                      className="h-full w-full bg-cover bg-center transition-transform duration-300 group-hover:scale-105"
-                      style={{ backgroundImage: `url(${post.coverImage})` }}
-                    />
+                    <div className="h-full w-full bg-cover bg-center transition-transform duration-300 group-hover:scale-105" style={{ backgroundImage: `url(${post.coverImage})` }} />
                   ) : (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="font-display text-2xl font-bold text-white/10">WARGAME</span>
+                    <div className="flex h-full items-center justify-center">
+                      <Sword className="h-12 w-12 text-white/10" />
                     </div>
                   )}
                 </div>
@@ -82,49 +81,6 @@ export default async function WargamesPage() {
           </div>
         )}
 
-        {/* Static game catalog (always visible) */}
-        <div className="mb-8">
-          <h2 className="mb-6 font-display text-xl font-bold text-white">
-            Jogos que Praticamos
-          </h2>
-        </div>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {WARGAMES_DATA.map((game) => (
-            <Link
-              key={game.slug}
-              href={`/wargames/${game.slug}`}
-              className="group flex flex-col rounded-xl border border-navy-800 bg-navy-900/50 overflow-hidden transition-all duration-300 hover:border-cyan-500/30 hover:shadow-polar hover:-translate-y-1"
-            >
-              <div className={`h-32 bg-gradient-to-br ${game.coverColor} relative overflow-hidden`}>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="font-display text-2xl font-bold text-white/20">
-                    {game.shortName}
-                  </span>
-                </div>
-                {game.featured && (
-                  <div className="absolute top-2 right-2">
-                    <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 text-xs text-cyan-400">Destaque</span>
-                  </div>
-                )}
-              </div>
-              <div className="flex flex-1 flex-col p-4">
-                <h3 className="font-display text-base font-bold text-white group-hover:text-cyan-400 transition-colors">
-                  {game.name}
-                </h3>
-                <p className="mt-1 text-xs text-polar-400 line-clamp-2">{game.description.slice(0, 100)}...</p>
-                <div className="mt-auto flex items-center gap-3 pt-3 text-xs text-polar-500">
-                  <span className="flex items-center gap-1">
-                    <Users className="h-3 w-3" /> {game.players}p
-                  </span>
-                  <span>{game.scale}</span>
-                  <span>{game.manufacturer}</span>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-
-        {/* CTA */}
         <div className="mt-16 rounded-xl border border-cyan-500/20 bg-gradient-to-br from-navy-900/80 to-navy-950 p-8 text-center">
           <h3 className="font-display text-2xl font-bold text-white">Quer começar a jogar?</h3>
           <p className="mx-auto mt-3 max-w-xl text-polar-300">

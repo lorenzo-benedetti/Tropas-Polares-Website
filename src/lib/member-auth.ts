@@ -18,17 +18,17 @@ interface MemberPayload {
  */
 export async function verifyMemberToken(request: NextRequest): Promise<MemberPayload | null> {
   try {
-    // Try Authorization header first
     let token: string | undefined;
 
-    const authHeader = request.headers.get('authorization');
-    if (authHeader?.startsWith('Bearer ')) {
-      token = authHeader.slice(7);
-    }
+    // Priority 1: Cookie (always set by the last login, most reliable)
+    token = request.cookies.get('member_session')?.value;
 
-    // Fallback to cookie
+    // Priority 2: Authorization header (fallback)
     if (!token) {
-      token = request.cookies.get('member_session')?.value;
+      const authHeader = request.headers.get('authorization');
+      if (authHeader?.startsWith('Bearer ')) {
+        token = authHeader.slice(7);
+      }
     }
 
     if (!token) return null;

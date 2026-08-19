@@ -3,10 +3,14 @@ import { requireMemberAuth } from '@/lib/member-auth';
 import { apiError, apiSuccess } from '@/lib/auth-helpers';
 import { createClient } from '@supabase/supabase-js';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-);
+export const dynamic = 'force-dynamic';
+
+function getSupabase() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  );
+}
 
 /**
  * POST /api/member/upload
@@ -41,6 +45,7 @@ export async function POST(request: NextRequest) {
 
     // Upload to Supabase Storage
     const buffer = Buffer.from(await file.arrayBuffer());
+    const supabase = getSupabase();
     const { error: uploadError } = await supabase.storage
       .from('images')
       .upload(filename, buffer, {

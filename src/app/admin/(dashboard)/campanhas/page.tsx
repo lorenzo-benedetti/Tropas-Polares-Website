@@ -23,14 +23,14 @@ export default function AdminCampanhasPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
     title: '', type: 'LEAGUE', game: '', description: '', rules: '', lore: '',
-    duration: '', startDate: '', published: true, status: 'UPCOMING',
+    duration: '', startDate: '', published: true, status: 'UPCOMING', leaderId: '',
   });
+  const [members, setMembers] = useState<{id: string; name: string}[]>([]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const loadCampaigns = async () => {
     try {
-      // Admin sees all campaigns (including unpublished) via direct fetch
       const res = await fetch('/api/campaigns?includeAll=true');
       const data = await res.json();
       setCampaigns(data.campaigns || []);
@@ -38,7 +38,15 @@ export default function AdminCampanhasPage() {
     setIsLoading(false);
   };
 
-  useEffect(() => { loadCampaigns(); }, []);
+  const loadMembers = async () => {
+    try {
+      const res = await fetch('/api/members');
+      const data = await res.json();
+      setMembers((data.members || []).map((m: any) => ({ id: m.id, name: m.name })));
+    } catch {}
+  };
+
+  useEffect(() => { loadCampaigns(); loadMembers(); }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,7 +65,7 @@ export default function AdminCampanhasPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao criar');
 
-      setForm({ title: '', type: 'LEAGUE', game: '', description: '', rules: '', lore: '', duration: '', startDate: '', published: true, status: 'UPCOMING' });
+      setForm({ title: '', type: 'LEAGUE', game: '', description: '', rules: '', lore: '', duration: '', startDate: '', published: true, status: 'UPCOMING', leaderId: '' });
       setShowForm(false);
       loadCampaigns();
     } catch (err: any) {
@@ -131,6 +139,16 @@ export default function AdminCampanhasPage() {
                 <option value="FINISHED">Finalizada</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-polar-300">Líder da Campanha *</label>
+            <select value={form.leaderId} onChange={(e) => setForm({...form, leaderId: e.target.value})} className="w-full rounded-lg border border-navy-700 bg-navy-900 px-4 py-2.5 text-sm text-white focus:border-cyan-500 focus:outline-none" required>
+              <option value="">Selecione o líder...</option>
+              {members.map(m => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
           </div>
 
           <Textarea id="c-desc" label="Descrição *" placeholder="O que é, como participar..." value={form.description} onChange={(e) => setForm({...form, description: e.target.value})} required className="min-h-[80px]" />

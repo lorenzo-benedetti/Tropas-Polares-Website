@@ -15,6 +15,7 @@ interface PostFormData {
   tags: string[];
   published: boolean;
   featured: boolean;
+  sortOrder: number;
 }
 
 interface PostFormProps {
@@ -38,6 +39,7 @@ export function PostForm({ initialData, isEditing = false }: PostFormProps) {
     tags: initialData?.tags || [],
     published: initialData?.published ?? false,
     featured: initialData?.featured ?? false,
+    sortOrder: (initialData as any)?.sortOrder ?? 0,
   });
 
   const handleChange = (
@@ -145,6 +147,7 @@ export function PostForm({ initialData, isEditing = false }: PostFormProps) {
         tags: form.tags,
         published: form.published,
         featured: form.featured,
+        sortOrder: form.sortOrder,
       };
 
       const url = isEditing ? `/api/posts/${initialData?.id}` : '/api/posts';
@@ -326,6 +329,15 @@ export function PostForm({ initialData, isEditing = false }: PostFormProps) {
 
           {/* Checkboxes */}
           <div className="space-y-3 rounded-lg border border-navy-800 bg-navy-900/30 p-4">
+            <Input
+              id="sortOrder"
+              name="sortOrder"
+              type="number"
+              label="Ordem de exibição"
+              value={String(form.sortOrder)}
+              onChange={(e) => setForm((prev) => ({ ...prev, sortOrder: parseInt(e.target.value) || 0 }))}
+              helperText="Menor número aparece primeiro (0 = primeiro)"
+            />
             <label className="flex items-center gap-3 cursor-pointer">
               <input
                 type="checkbox"

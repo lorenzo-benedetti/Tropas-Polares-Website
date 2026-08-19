@@ -98,7 +98,7 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
         return;
       }
 
-      alert(`${name} promovido a administrador!\nSenha temporária: ${data.tempPassword}\n\nAnote essa senha — ela não será exibida novamente.`);
+      alert(data.message || `${name} promovido a administrador!`);
       router.refresh();
     } catch {
       alert('Erro ao promover membro');

@@ -5,6 +5,8 @@ import { MessageActions } from '@/components/admin/message-actions';
 import { AdminMessageForm } from '@/components/admin/admin-message-form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
 
+export const dynamic = 'force-dynamic';
+
 async function getMessages() {
   try {
     return await prisma.contactMessage.findMany({

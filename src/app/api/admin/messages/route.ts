@@ -59,6 +59,24 @@ export async function POST(request: NextRequest) {
       return apiError('ID do membro e mensagem são obrigatórios', 400);
     }
 
+    // Send to ALL members
+    if (toMemberId === 'ALL') {
+      const allMembers = await prisma.member.findMany({ where: { active: true }, select: { id: true } });
+      
+      for (const m of allMembers) {
+        await prisma.adminMessage.create({
+          data: {
+            fromAdminId: auth.user?.id || 'system',
+            toMemberId: m.id,
+            subject: subject || 'Mensagem da Administração',
+            message,
+          },
+        });
+      }
+
+      return apiSuccess({ message: `Mensagem enviada para ${allMembers.length} membros` }, 201);
+    }
+
     // Verify member exists
     const member = await prisma.member.findUnique({
       where: { id: toMemberId },

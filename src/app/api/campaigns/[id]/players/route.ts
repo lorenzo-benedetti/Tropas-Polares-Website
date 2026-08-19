@@ -31,11 +31,15 @@ export async function POST(
     });
     if (existing) return apiError('Você já está registrado nesta campanha', 400);
 
+    // Auto-approve if member is the leader
+    const isLeader = campaign.leaderId === memberAuth.member.id;
+
     const player = await prisma.campaignPlayer.create({
       data: {
         campaignId: params.id,
         memberId: memberAuth.member.id,
         faction: faction || null,
+        approved: isLeader, // Leader is auto-approved
       },
     });
 
@@ -44,5 +48,68 @@ export async function POST(
   } catch (error) {
     console.error('POST /api/campaigns/[id]/players error:', error);
     return apiError('Erro ao registrar', 500);
+  }
+}
+
+
+/**
+ * PATCH /api/campaigns/[id]/players
+ * Leader or Admin: approve/reject a player registration
+ */
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const body = await request.json();
+    const { memberId, action } = body; // action: 'approve' or 'reject'
+
+    if (!memberId || !action) {
+      return apiError('memberId e action são obrigatórios', 400);
+    }
+
+    const campaign = await prisma.campaign.findUnique({ where: { id: params.id } });
+    if (!campaign) return apiError('Campanha não encontrada', 404);
+
+    // Check auth - leader via member token or admin via NextAuth
+    const memberAuth = await requireMemberAuth(request);
+    let authorized = false;
+
+    if (memberAuth.authenticated && campaign.leaderId === memberAuth.member.id) {
+      authorized = true;
+    }
+
+    if (!authorized) {
+      // Try admin auth
+      const { requireAuth } = await import('@/lib/auth-helpers');
+      const adminAuth = await requireAuth();
+      if (adminAuth.authenticated) authorized = true;
+    }
+
+    if (!authorized) {
+      return apiError('Apenas o líder ou admin pode aprovar/rejeitar jogadores', 403);
+    }
+
+    if (action === 'reject') {
+      await prisma.campaignPlayer.delete({
+        where: { campaignId_memberId: { campaignId: params.id, memberId } },
+      });
+      revalidatePath(`/campanhas/${campaign.slug}`);
+      return apiSuccess({ message: 'Jogador rejeitado e removido' });
+    }
+
+    if (action === 'approve') {
+      await prisma.campaignPlayer.update({
+        where: { campaignId_memberId: { campaignId: params.id, memberId } },
+        data: { approved: true },
+      });
+      revalidatePath(`/campanhas/${campaign.slug}`);
+      return apiSuccess({ message: 'Jogador aprovado!' });
+    }
+
+    return apiError('Ação inválida', 400);
+  } catch (error) {
+    console.error('PATCH /api/campaigns/[id]/players error:', error);
+    return apiError('Erro ao processar', 500);
   }
 }

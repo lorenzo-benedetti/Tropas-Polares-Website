@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { createPostSchema } from '@/lib/validators/post';
 import { slugify } from '@/lib/utils';
+import { revalidatePath } from 'next/cache';
 
 /**
  * GET /api/posts
@@ -25,11 +26,15 @@ export async function GET(request: NextRequest) {
     if (tag) {
       where.tags = { has: tag };
     }
+    const category = searchParams.get('category');
+    if (category) {
+      where.category = category;
+    }
 
     const [posts, total] = await Promise.all([
       prisma.post.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
         skip,
         take: limit,
         include: { author: { select: { name: true } } },
@@ -85,10 +90,15 @@ export async function POST(request: NextRequest) {
         tags: data.tags,
         published: data.published,
         featured: data.featured,
+        sortOrder: data.sortOrder || 0,
         authorId: auth.user.id,
       },
     });
 
+    revalidatePath('/admin/noticias');
+    revalidatePath('/noticias');
+    revalidatePath('/wargames');
+    revalidatePath('/pintura');
     return apiSuccess(post, 201);
   } catch (error) {
     console.error('POST /api/posts error:', error);

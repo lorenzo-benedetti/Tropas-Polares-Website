@@ -101,3 +101,55 @@ export async function GET(
     return apiError('Erro ao buscar inscrições', 500);
   }
 }
+
+/**
+ * PATCH /api/events/[id]/register
+ * Admin: update registration status (confirm/reject)
+ */
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const body = await request.json();
+    const { registrationId, status } = body;
+
+    if (!registrationId || !status) {
+      return apiError('registrationId e status são obrigatórios', 400);
+    }
+
+    const registration = await prisma.eventRegistration.update({
+      where: { id: registrationId },
+      data: { status },
+    });
+
+    return apiSuccess({ registration });
+  } catch (error) {
+    console.error('PATCH /api/events/[id]/register error:', error);
+    return apiError('Erro ao atualizar inscrição', 500);
+  }
+}
+
+/**
+ * DELETE /api/events/[id]/register
+ * Admin: remove a registration
+ */
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const body = await request.json();
+    const { registrationId } = body;
+
+    if (!registrationId) {
+      return apiError('registrationId é obrigatório', 400);
+    }
+
+    await prisma.eventRegistration.delete({ where: { id: registrationId } });
+    return apiSuccess({ message: 'Inscrição removida' });
+  } catch (error) {
+    console.error('DELETE /api/events/[id]/register error:', error);
+    return apiError('Erro ao remover inscrição', 500);
+  }
+}

@@ -2,8 +2,7 @@ import { NextRequest } from 'next/server';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/upload
@@ -12,6 +11,8 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
  */
 export async function POST(request: NextRequest) {
   try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
     const auth = await requireAuth();
     if (!auth.authenticated) return auth.response;
 

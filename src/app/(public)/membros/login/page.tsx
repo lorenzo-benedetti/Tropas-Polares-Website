@@ -38,9 +38,9 @@ export default function MembrosLoginPage() {
         throw new Error(data.error || 'Erro ao fazer login');
       }
 
-      // Store token and member info
-      localStorage.setItem('member_token', data.token);
-      localStorage.setItem('member_info', JSON.stringify(data.member));
+      // Store token and member info in sessionStorage
+      sessionStorage.setItem('member_token', data.token);
+      sessionStorage.setItem('member_info', JSON.stringify(data.member));
 
       router.push('/membros');
     } catch (err: any) {

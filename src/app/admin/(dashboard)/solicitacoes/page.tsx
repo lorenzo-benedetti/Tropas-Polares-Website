@@ -34,6 +34,8 @@ export default function SolicitacoesPage() {
   const [statusFilter, setStatusFilter] = useState<'PENDING' | 'ALL'>('PENDING');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [editingEvent, setEditingEvent] = useState<EventRequest | null>(null);
+  const [editingPhoto, setEditingPhoto] = useState<MemberPhoto | null>(null);
+  const [photoForm, setPhotoForm] = useState({ title: '', category: 'miniaturas' });
   const [eventForm, setEventForm] = useState({ title: '', description: '', date: '', time: '', location: 'R. Mal. Deodoro, 2413 - Alto da XV, Curitiba/PR' });
 
   const loadRequests = async () => {
@@ -55,15 +57,16 @@ export default function SolicitacoesPage() {
     loadRequests();
   }, [statusFilter]);
 
-  const handlePhotoAction = async (id: string, action: 'approve' | 'reject') => {
+  const handlePhotoAction = async (id: string, action: 'approve' | 'reject', photoTitle?: string, photoCategory?: string) => {
     setActionLoading(id);
     try {
       const res = await fetch('/api/admin/requests', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, type: 'photo', action }),
+        body: JSON.stringify({ id, type: 'photo', action, photoTitle, photoCategory }),
       });
       if (res.ok) {
+        setEditingPhoto(null);
         loadRequests();
       }
     } catch (error) {
@@ -71,6 +74,11 @@ export default function SolicitacoesPage() {
     } finally {
       setActionLoading(null);
     }
+  };
+
+  const openPhotoApproval = (photo: MemberPhoto) => {
+    setEditingPhoto(photo);
+    setPhotoForm({ title: photo.title || '', category: 'miniaturas' });
   };
 
   const openEventApproval = (req: EventRequest) => {
@@ -185,6 +193,47 @@ export default function SolicitacoesPage() {
         <div className="py-12 text-center text-polar-400">Carregando...</div>
       ) : (
         <>
+          {/* Photo approval modal */}
+          {editingPhoto && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+              <div className="mx-4 w-full max-w-md rounded-xl border border-navy-800 bg-navy-950 p-6">
+                <h3 className="text-lg font-semibold text-white">Aprovar Foto</h3>
+                <p className="mt-1 text-sm text-polar-400">Por: {editingPhoto.member.name}</p>
+
+                <div className="mt-4">
+                  <img src={editingPhoto.url} alt="Preview" className="w-full h-40 object-cover rounded-lg" />
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  <Input
+                    id="photo-title"
+                    label="Legenda / Título"
+                    value={photoForm.title}
+                    onChange={(e) => setPhotoForm({...photoForm, title: e.target.value})}
+                    placeholder="Ex: Space Marine Ultramarines"
+                  />
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-polar-300">Categoria na Galeria</label>
+                    <select value={photoForm.category} onChange={(e) => setPhotoForm({...photoForm, category: e.target.value})} className="w-full rounded-lg border border-navy-700 bg-navy-900 px-4 py-2.5 text-sm text-white focus:border-cyan-500 focus:outline-none">
+                      <option value="miniaturas">Miniaturas</option>
+                      <option value="eventos">Eventos</option>
+                      <option value="encontros">Encontros</option>
+                      <option value="pinturas">Pinturas</option>
+                      <option value="geral">Geral</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="mt-6 flex gap-2">
+                  <Button onClick={() => handlePhotoAction(editingPhoto.id, 'approve', photoForm.title, photoForm.category)} disabled={actionLoading === editingPhoto.id} leftIcon={<Check size={14} />}>
+                    Aprovar e Adicionar à Galeria
+                  </Button>
+                  <Button variant="secondary" onClick={() => setEditingPhoto(null)}>Cancelar</Button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Event approval modal */}
           {editingEvent && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
@@ -320,7 +369,7 @@ export default function SolicitacoesPage() {
                         <p className="mt-2 text-xs text-polar-500">Por: {photo.member.name}</p>
                         {photo.status === 'PENDING' && (
                           <div className="mt-3 flex gap-2">
-                            <Button size="sm" onClick={() => handlePhotoAction(photo.id, 'approve')} disabled={actionLoading === photo.id} leftIcon={<Check size={14} />} className="flex-1">
+                            <Button size="sm" onClick={() => openPhotoApproval(photo)} disabled={actionLoading === photo.id} leftIcon={<Check size={14} />} className="flex-1">
                               Aprovar
                             </Button>
                             <button onClick={() => handlePhotoAction(photo.id, 'reject')} disabled={actionLoading === photo.id} className="flex-1 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/20">

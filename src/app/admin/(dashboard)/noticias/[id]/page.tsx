@@ -35,9 +35,11 @@ export default async function AdminEditNoticiaPage({
             content: post.content,
             excerpt: post.excerpt || '',
             coverImage: post.coverImage || '',
+            category: post.category,
             tags: post.tags,
             published: post.published,
             featured: post.featured,
+            sortOrder: post.sortOrder,
           }}
           isEditing
         />

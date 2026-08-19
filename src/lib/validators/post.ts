@@ -9,6 +9,7 @@ export const createPostSchema = z.object({
   tags: z.array(z.string()).default([]),
   published: z.boolean().default(false),
   featured: z.boolean().default(false),
+  sortOrder: z.number().int().default(0),
 });
 
 export const updatePostSchema = createPostSchema.partial();

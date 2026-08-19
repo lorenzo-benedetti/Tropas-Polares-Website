@@ -35,15 +35,12 @@ export async function PATCH(
         return apiError('Este email já está cadastrado como administrador', 400);
       }
 
-      // Create admin user from member data
-      const tempPassword = `Tropas${Date.now().toString(36)}!`;
-      const passwordHash = await hash(tempPassword, 12);
-
+      // Create admin user from member data (uses same password)
       const newAdmin = await prisma.user.create({
         data: {
           name: member.name,
           email: member.email,
-          passwordHash,
+          passwordHash: member.passwordHash,
           role: 'ADMIN',
         },
       });
@@ -65,9 +62,8 @@ export async function PATCH(
       });
 
       return apiSuccess({
-        message: `${member.name} promovido a administrador`,
+        message: `${member.name} promovido a administrador! A senha de login no admin é a mesma usada como membro.`,
         admin: { id: newAdmin.id, name: newAdmin.name, email: newAdmin.email },
-        tempPassword,
       });
     }
 

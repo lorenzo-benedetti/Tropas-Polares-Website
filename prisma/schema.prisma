@@ -66,6 +66,7 @@ model Event {
   googleFormUrl   String?  @map("google_form_url")
   price           Float?   @default(0)
   isPaid          Boolean  @default(false) @map("is_paid")
+  membersOnly     Boolean  @default(false) @map("members_only")
   published       Boolean  @default(false)
   featured        Boolean  @default(false)
   recurrence      String?  // null=único, WEEKLY, BIWEEKLY, MONTHLY
@@ -109,6 +110,7 @@ model Post {
   tags       String[]     @default([])
   published  Boolean      @default(false)
   featured   Boolean      @default(false)
+  sortOrder  Int          @default(0) @map("sort_order")
   authorId   String       @map("author_id")
   createdAt  DateTime     @default(now()) @map("created_at")
   updatedAt  DateTime     @updatedAt @map("updated_at")
@@ -301,6 +303,7 @@ model CampaignPlayer {
   campaignId  String   @map("campaign_id")
   memberId    String   @map("member_id")
   faction     String?  // Facção/Exército do jogador
+  approved    Boolean  @default(false) // Líder ou admin precisa aprovar
   wins        Int      @default(0)
   losses      Int      @default(0)
   draws       Int      @default(0)
@@ -311,6 +314,7 @@ model CampaignPlayer {
   member   Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@unique([campaignId, memberId])
+  @@index([approved])
   @@map("campaign_players")
 }
 

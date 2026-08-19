@@ -3,6 +3,8 @@ import { StatsCard } from '@/components/admin/stats-card';
 import { prisma } from '@/lib/db';
 import Link from 'next/link';
 
+export const dynamic = 'force-dynamic';
+
 async function getStats() {
   try {
     const [eventsCount, postsCount, galleryCount, messagesCount, unreadMessages, registrationsCount, pendingPhotos, pendingEvents] =

@@ -24,6 +24,7 @@ const ADMIN_NAV = [
   { label: 'Notícias', href: '/admin/noticias', icon: FileText },
   { label: 'Galeria', href: '/admin/galeria', icon: Image },
   { label: 'Membros', href: '/admin/membros', icon: Users },
+  { label: 'Finanças', href: '/admin/financas', icon: LayoutDashboard },
   { label: 'Solicitações', href: '/admin/solicitacoes', icon: ClipboardList },
   { label: 'Mensagens', href: '/admin/mensagens', icon: MessageSquare },
 ];

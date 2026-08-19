@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { updatePostSchema } from '@/lib/validators/post';
 import { slugify } from '@/lib/utils';
+import { revalidatePath } from 'next/cache';
 
 /**
  * GET /api/posts/[id]
@@ -78,9 +79,15 @@ export async function PUT(
         ...(data.tags && { tags: data.tags }),
         ...(data.published !== undefined && { published: data.published }),
         ...(data.featured !== undefined && { featured: data.featured }),
+        ...(data.category && { category: data.category }),
+        ...(data.sortOrder !== undefined && { sortOrder: data.sortOrder }),
       },
     });
 
+    revalidatePath('/admin/noticias');
+    revalidatePath('/noticias');
+    revalidatePath('/wargames');
+    revalidatePath('/pintura');
     return apiSuccess(post);
   } catch (error) {
     console.error('PUT /api/posts/[id] error:', error);
@@ -107,6 +114,10 @@ export async function DELETE(
 
     await prisma.post.delete({ where: { id: params.id } });
 
+    revalidatePath('/admin/noticias');
+    revalidatePath('/noticias');
+    revalidatePath('/wargames');
+    revalidatePath('/pintura');
     return apiSuccess({ message: 'Notícia excluída com sucesso' });
   } catch (error) {
     console.error('DELETE /api/posts/[id] error:', error);

@@ -29,10 +29,7 @@ export function AdminMessageForm() {
     try {
       const res = await fetch('/api/members');
       const data = await res.json();
-      
-      if (data.success) {
-        setMembers(data.data.members);
-      }
+      setMembers(data.members || []);
     } catch (error) {
       console.error('Error loading members:', error);
     }
@@ -75,7 +72,7 @@ export function AdminMessageForm() {
 
       <div>
         <label className="mb-1.5 block text-sm font-medium text-polar-200">
-          Selecione o Membro *
+          Destinatário *
         </label>
         <select
           value={form.toMemberId}
@@ -83,7 +80,8 @@ export function AdminMessageForm() {
           required
           className="w-full rounded-lg border border-navy-700 bg-navy-900/50 px-3 py-2 text-white focus:border-cyan-500 focus:outline-none"
         >
-          <option value="">-- Selecione um membro --</option>
+          <option value="">-- Selecione --</option>
+          <option value="ALL">📢 Enviar para TODOS os membros</option>
           {members.map((member) => (
             <option key={member.id} value={member.id}>
               {member.name} ({member.email})

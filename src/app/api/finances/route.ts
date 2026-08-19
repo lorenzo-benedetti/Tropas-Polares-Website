@@ -83,3 +83,25 @@ export async function POST(request: NextRequest) {
     return apiError('Erro ao adicionar entrada', 500);
   }
 }
+
+/**
+ * DELETE /api/finances
+ * Admin only: delete a finance entry
+ */
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await requireAuth();
+    if (!auth.authenticated) return auth.response;
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+    if (!id) return apiError('ID é obrigatório', 400);
+
+    await prisma.clubFinance.delete({ where: { id } });
+    revalidatePath('/admin/financas');
+    return apiSuccess({ message: 'Lançamento removido' });
+  } catch (error) {
+    console.error('DELETE /api/finances error:', error);
+    return apiError('Erro ao remover lançamento', 500);
+  }
+}

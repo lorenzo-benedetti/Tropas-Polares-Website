@@ -370,6 +370,18 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
             <label className="flex items-center gap-3 cursor-pointer">
               <input
                 type="checkbox"
+                name="membersOnly"
+                checked={(form as any).membersOnly || false}
+                onChange={handleChange}
+                className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500 focus:ring-cyan-500"
+              />
+              <span className="text-sm text-polar-200">
+                Somente para membros
+              </span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
                 name="published"
                 checked={form.published}
                 onChange={handleChange}
