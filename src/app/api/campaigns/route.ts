@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
       include: {
         leader: { select: { id: true, name: true } },
         players: {
-          select: { id: true, memberId: true, faction: true, wins: true, losses: true, draws: true, points: true, member: { select: { id: true, name: true } } },
+          select: { id: true, memberId: true, faction: true, approved: true, wins: true, losses: true, draws: true, points: true, member: { select: { id: true, name: true } } },
           orderBy: { points: 'desc' },
         },
         _count: { select: { matches: true, players: true } },

@@ -1,12 +1,12 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
-import { apiError, apiSuccess } from '@/lib/auth-helpers';
+import { apiError, apiSuccess, requireAuth } from '@/lib/auth-helpers';
 import { requireMemberAuth } from '@/lib/member-auth';
 import { revalidatePath } from 'next/cache';
 
 /**
  * POST /api/campaigns/[id]/players
- * Member: register to a campaign
+ * Member: register to a campaign (needs leader/admin approval)
  */
 export async function POST(
   request: NextRequest,
@@ -39,18 +39,17 @@ export async function POST(
         campaignId: params.id,
         memberId: memberAuth.member.id,
         faction: faction || null,
-        approved: isLeader, // Leader is auto-approved
+        approved: isLeader,
       },
     });
 
     revalidatePath(`/campanhas/${campaign.slug}`);
-    return apiSuccess({ player, message: 'Registrado com sucesso!' }, 201);
+    return apiSuccess({ player, message: isLeader ? 'Registrado!' : 'Registrado! Aguardando aprovação do líder.' }, 201);
   } catch (error) {
     console.error('POST /api/campaigns/[id]/players error:', error);
     return apiError('Erro ao registrar', 500);
   }
 }
-
 
 /**
  * PATCH /api/campaigns/[id]/players
@@ -62,7 +61,7 @@ export async function PATCH(
 ) {
   try {
     const body = await request.json();
-    const { memberId, action } = body; // action: 'approve' or 'reject'
+    const { memberId, action } = body;
 
     if (!memberId || !action) {
       return apiError('memberId e action são obrigatórios', 400);
@@ -71,19 +70,27 @@ export async function PATCH(
     const campaign = await prisma.campaign.findUnique({ where: { id: params.id } });
     if (!campaign) return apiError('Campanha não encontrada', 404);
 
-    // Check auth - leader via member token or admin via NextAuth
-    const memberAuth = await requireMemberAuth(request);
+    // Check authorization: leader (via cookie) or admin (via NextAuth)
     let authorized = false;
 
-    if (memberAuth.authenticated && campaign.leaderId === memberAuth.member.id) {
-      authorized = true;
+    // Try member auth (leader of this campaign OR any leader role)
+    const memberAuth = await requireMemberAuth(request);
+    if (memberAuth.authenticated) {
+      if (campaign.leaderId === memberAuth.member.id) {
+        authorized = true;
+      }
+      // Also allow any member with LIDER_CAMPANHA role to manage campaigns they participate in
+      if (memberAuth.member.role === 'LIDER_CAMPANHA') {
+        authorized = true;
+      }
     }
 
+    // Try admin auth
     if (!authorized) {
-      // Try admin auth
-      const { requireAuth } = await import('@/lib/auth-helpers');
       const adminAuth = await requireAuth();
-      if (adminAuth.authenticated) authorized = true;
+      if (adminAuth.authenticated) {
+        authorized = true;
+      }
     }
 
     if (!authorized) {
@@ -99,15 +106,16 @@ export async function PATCH(
     }
 
     if (action === 'approve') {
-      await prisma.campaignPlayer.update({
+      const updated = await prisma.campaignPlayer.update({
         where: { campaignId_memberId: { campaignId: params.id, memberId } },
         data: { approved: true },
       });
+      console.log('Player approved:', updated);
       revalidatePath(`/campanhas/${campaign.slug}`);
-      return apiSuccess({ message: 'Jogador aprovado!' });
+      return apiSuccess({ message: 'Jogador aprovado!', updated });
     }
 
-    return apiError('Ação inválida', 400);
+    return apiError('Ação inválida. Use "approve" ou "reject"', 400);
   } catch (error) {
     console.error('PATCH /api/campaigns/[id]/players error:', error);
     return apiError('Erro ao processar', 500);

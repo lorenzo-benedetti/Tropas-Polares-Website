@@ -1057,6 +1057,10 @@ function MyCampaignsTab({ memberId }: { memberId: string }) {
                       <option value={memberId}>Eu venci</option>
                       {matchForm.opponentId && <option value={matchForm.opponentId}>Oponente venceu</option>}
                     </select>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input type="number" placeholder="Meu score (ex: 90)" value={matchForm.p1Score} onChange={(e) => setMatchForm({...matchForm, p1Score: e.target.value})} className="rounded border border-navy-700 bg-navy-900 px-2 py-1.5 text-xs text-white placeholder-polar-600" />
+                      <input type="number" placeholder="Score oponente (ex: 60)" value={matchForm.p2Score} onChange={(e) => setMatchForm({...matchForm, p2Score: e.target.value})} className="rounded border border-navy-700 bg-navy-900 px-2 py-1.5 text-xs text-white placeholder-polar-600" />
+                    </div>
                     <div className="flex gap-2">
                       <button onClick={() => handleSubmitMatch(c.id)} className="rounded bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-navy-950">Registrar</button>
                       <button onClick={() => setShowMatchForm(false)} className="rounded border border-polar-600 px-3 py-1.5 text-xs text-polar-300">Cancelar</button>

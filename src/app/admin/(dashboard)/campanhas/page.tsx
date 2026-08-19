@@ -151,6 +151,8 @@ export default function AdminCampanhasPage() {
             </select>
           </div>
 
+          <Input id="c-cover" label="URL da Imagem de Capa" placeholder="https://..." value={(form as any).coverImage || ''} onChange={(e) => setForm({...form, coverImage: e.target.value} as any)} />
+
           <Textarea id="c-desc" label="Descrição *" placeholder="O que é, como participar..." value={form.description} onChange={(e) => setForm({...form, description: e.target.value})} required className="min-h-[80px]" />
           <Textarea id="c-rules" label="Regras (opcional)" placeholder="Pontuação, restrições..." value={form.rules} onChange={(e) => setForm({...form, rules: e.target.value})} className="min-h-[60px]" />
 

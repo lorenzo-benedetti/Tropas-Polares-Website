@@ -20,7 +20,7 @@ async function getHomeData() {
         include: { _count: { select: { registrations: true } } },
       }),
       prisma.post.findMany({
-        where: { published: true },
+        where: { published: true, featured: true },
         orderBy: { createdAt: 'desc' },
         take: 3,
         include: { author: { select: { name: true } } },
