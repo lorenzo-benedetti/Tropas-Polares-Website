@@ -14,6 +14,7 @@ interface EventCardProps {
     location: string;
     coverImage: string | null;
     maxParticipants: number | null;
+    googleFormUrl?: string | null;
     _count: { registrations: number };
   };
   isPast?: boolean;
@@ -49,13 +50,15 @@ export function EventCard({ event, isPast = false }: EventCardProps) {
           </div>
 
           {/* Status badges */}
-          <div className="absolute top-3 right-3">
+          <div className="absolute top-3 right-3 flex flex-col items-end gap-1">
             {isPast ? (
               <Badge variant="default">Encerrado</Badge>
             ) : spotsLeft !== null && spotsLeft <= 5 && spotsLeft > 0 ? (
               <Badge variant="warning">Últimas vagas</Badge>
             ) : spotsLeft === 0 ? (
               <Badge variant="error">Lotado</Badge>
+            ) : event.googleFormUrl ? (
+              <Badge variant="info">Inscrição Google</Badge>
             ) : null}
           </div>
         </div>

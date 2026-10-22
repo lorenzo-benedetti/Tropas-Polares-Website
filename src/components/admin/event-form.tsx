@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, Textarea } from '@/components/ui';
-import { Save, ArrowLeft, Upload, Trash2 } from 'lucide-react';
+import { Save, ArrowLeft, Upload, Trash2, FileText, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 
 interface EventFormData {
@@ -332,15 +332,47 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
             onChange={handleChange}
           />
 
-          <Input
-            id="googleFormUrl"
-            name="googleFormUrl"
-            label="Link Google Forms (opcional)"
-            placeholder="https://forms.google.com/..."
-            value={form.googleFormUrl}
-            onChange={handleChange}
-            helperText="Se preenchido, será usado no lugar do formulário padrão"
-          />
+          {/* Google Forms / Docs Integration */}
+          <div className="rounded-xl border border-cyan-500/30 bg-cyan-950/20 p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <FileText className="text-cyan-400" size={18} />
+              <h3 className="text-sm font-semibold text-white">Inscrições via Google (Forms, Docs ou Planilha)</h3>
+            </div>
+            <p className="text-xs text-polar-300">
+              Cole o link do Google Forms, documento Google Docs ou planilha onde os inscritos serão registrados.
+              O site exibirá botão de inscrição destacado e poderá embutir o formulário diretamente na página do evento.
+            </p>
+
+            <Input
+              id="googleFormUrl"
+              name="googleFormUrl"
+              label="Link Google Forms / Docs"
+              placeholder="https://forms.gle/... ou https://docs.google.com/forms/..."
+              value={form.googleFormUrl}
+              onChange={handleChange}
+              helperText="Deixe em branco caso prefira utilizar o formulário nativo padrão do site"
+            />
+
+            {form.googleFormUrl && (
+              <div className="flex items-start gap-2 rounded-lg bg-navy-900/80 p-3 text-xs text-polar-300 border border-navy-800">
+                <CheckCircle2 size={16} className="text-cyan-400 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold text-cyan-300">Integração ativa: </span>
+                  {form.googleFormUrl.includes('docs.google.com/forms') ? (
+                    <span>Formulário oficial detectado — será embutido diretamente na página do evento com opção de tela cheia.</span>
+                  ) : form.googleFormUrl.includes('forms.gle') ? (
+                    <span>Link curto do Google Forms detectado — exibirá botão direto para o participante responder em nova aba.</span>
+                  ) : form.googleFormUrl.includes('docs.google.com/document') ? (
+                    <span>Documento Google detectado — exibirá botão e card para acesso ao documento/ficha.</span>
+                  ) : form.googleFormUrl.includes('docs.google.com/spreadsheets') ? (
+                    <span>Planilha Google detectada — exibirá botão de acesso à lista/chaveamento.</span>
+                  ) : (
+                    <span>Link externo configurado — participantes serão direcionados a esse link para inscrição.</span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Checkboxes */}
           <div className="space-y-3 rounded-lg border border-navy-800 bg-navy-900/30 p-4">

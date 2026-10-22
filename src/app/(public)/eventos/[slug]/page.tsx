@@ -5,6 +5,7 @@ import { Calendar, MapPin, Users, Clock } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import { EventRsvpForm } from '@/components/features/event-rsvp-form';
 import { ShareButton } from '@/components/features/share-button';
+import { EventGoogleSidebarCta, EventGoogleEmbedSection } from '@/components/features/event-google-registration';
 import type { Metadata } from 'next';
 
 interface PageProps {
@@ -73,13 +74,16 @@ export default async function EventoDetailPage({ params }: PageProps) {
           {/* Main content */}
           <div className="lg:col-span-2">
             {/* Status badges */}
-            <div className="mb-3 flex gap-2">
+            <div className="mb-3 flex flex-wrap gap-2">
               {isPast ? (
                 <Badge variant="default" size="md">Evento encerrado</Badge>
               ) : isFull ? (
                 <Badge variant="error" size="md">Lotado</Badge>
               ) : (
                 <Badge variant="success" size="md">Inscrições abertas</Badge>
+              )}
+              {event.googleFormUrl && !isPast && (
+                <Badge variant="info" size="md">Inscrição via Google</Badge>
               )}
               {event.featured && <Badge variant="info" size="md">Destaque</Badge>}
             </div>
@@ -124,6 +128,11 @@ export default async function EventoDetailPage({ params }: PageProps) {
               </div>
             </div>
 
+            {/* Google Registration (Embed for forms, Card for docs) */}
+            {event.googleFormUrl && !isPast && (
+              <EventGoogleEmbedSection url={event.googleFormUrl} eventTitle={event.title} />
+            )}
+
             {/* Share */}
             <div className="mt-8">
               <ShareButton title={event.title} />
@@ -143,20 +152,7 @@ export default async function EventoDetailPage({ params }: PageProps) {
                   </p>
                 </div>
               ) : event.googleFormUrl ? (
-                <div>
-                  <h3 className="mb-4 text-lg font-semibold text-white">Inscrição</h3>
-                  <a
-                    href={event.googleFormUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block w-full rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-3 text-center text-sm font-medium text-white transition-all hover:from-cyan-400 hover:to-blue-500 hover:shadow-polar"
-                  >
-                    Inscrever-se (Google Forms)
-                  </a>
-                  <p className="mt-3 text-center text-xs text-polar-500">
-                    Você será redirecionado para o formulário de inscrição
-                  </p>
-                </div>
+                <EventGoogleSidebarCta url={event.googleFormUrl} isPast={isPast} />
               ) : (
                 <EventRsvpForm eventId={event.id} isFull={isFull} isPaid={event.isPaid} price={event.price} />
               )}

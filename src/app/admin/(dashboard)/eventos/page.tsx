@@ -78,9 +78,20 @@ export default async function AdminEventosPage() {
                     <span className="ml-2 text-polar-500">{event.time}</span>
                   </td>
                   <td className="px-4 py-3 text-sm text-polar-300">
-                    {event._count.registrations}
-                    {event.maxParticipants && (
-                      <span className="text-polar-500">/{event.maxParticipants}</span>
+                    {event.googleFormUrl ? (
+                      <span
+                        className="inline-flex items-center text-xs font-medium text-cyan-400 bg-cyan-950/60 px-2.5 py-0.5 rounded border border-cyan-800/50"
+                        title={event.googleFormUrl}
+                      >
+                        Google Docs/Forms
+                      </span>
+                    ) : (
+                      <>
+                        {event._count.registrations}
+                        {event.maxParticipants && (
+                          <span className="text-polar-500">/{event.maxParticipants}</span>
+                        )}
+                      </>
                     )}
                   </td>
                   <td className="px-4 py-3">
