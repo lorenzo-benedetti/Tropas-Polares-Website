@@ -16,8 +16,15 @@ export const authOptions: NextAuthOptions = {
           throw new Error('Email e senha são obrigatórios');
         }
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email },
+        const normalizedEmail = credentials.email.trim().toLowerCase();
+
+        const user = await prisma.user.findFirst({
+          where: {
+            email: {
+              equals: normalizedEmail,
+              mode: 'insensitive',
+            },
+          },
         });
 
         if (!user) {
