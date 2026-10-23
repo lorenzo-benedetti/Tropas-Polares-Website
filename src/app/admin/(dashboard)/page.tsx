@@ -1,4 +1,4 @@
-import { Calendar, MessageSquare, FileText, Image as ImageIcon } from 'lucide-react';
+import { Calendar, MessageSquare, FileText, Image as ImageIcon, Users } from 'lucide-react';
 import { StatsCard } from '@/components/admin/stats-card';
 import { prisma } from '@/lib/db';
 import Link from 'next/link';
@@ -7,17 +7,18 @@ export const dynamic = 'force-dynamic';
 
 async function getStats() {
   try {
-    const [eventsCount, postsCount, galleryCount, unreadMessages] =
+    const [eventsCount, postsCount, galleryCount, membersCount, unreadMessages] =
       await Promise.all([
         prisma.event.count({ where: { published: true } }),
         prisma.post.count({ where: { published: true } }),
         prisma.galleryImage.count(),
+        prisma.member.count({ where: { active: true } }),
         prisma.contactMessage.count({ where: { read: false } }),
       ]);
 
-    return { eventsCount, postsCount, galleryCount, unreadMessages };
+    return { eventsCount, postsCount, galleryCount, membersCount, unreadMessages };
   } catch {
-    return { eventsCount: 0, postsCount: 0, galleryCount: 0, unreadMessages: 0 };
+    return { eventsCount: 0, postsCount: 0, galleryCount: 0, membersCount: 0, unreadMessages: 0 };
   }
 }
 
@@ -29,35 +30,41 @@ export default async function AdminDashboardPage() {
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-white">Painel Administrativo</h1>
         <p className="mt-1 text-sm text-polar-400">
-          Gerenciamento simplificado de eventos, notícias e galeria do Tropas Polares
+          Gerenciamento essencial de eventos, membros & presidência, notícias e galeria do Tropas Polares
         </p>
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatsCard
-          title="Eventos Publicados"
+          title="Eventos"
           value={stats.eventsCount}
           icon={<Calendar size={20} className="text-cyan-400" />}
-          description="Encontros e torneios ativos"
+          description="Encontros e torneios"
         />
         <StatsCard
-          title="Notícias Publicadas"
+          title="Membros Ativos"
+          value={stats.membersCount}
+          icon={<Users size={20} className="text-cyan-400" />}
+          description="Membros & diretoria"
+        />
+        <StatsCard
+          title="Notícias"
           value={stats.postsCount}
           icon={<FileText size={20} className="text-cyan-400" />}
-          description="Artigos e novidades no site"
+          description="Publicadas no site"
         />
         <StatsCard
-          title="Fotos na Galeria"
+          title="Galeria"
           value={stats.galleryCount}
           icon={<ImageIcon size={20} className="text-cyan-400" />}
-          description="Imagens publicadas"
+          description="Fotos exibidas"
         />
         <StatsCard
-          title="Mensagens de Contato"
+          title="Mensagens"
           value={stats.unreadMessages}
           icon={<MessageSquare size={20} className="text-cyan-400" />}
-          description="Mensagens não lidas"
+          description="Contatos não lidos"
         />
       </div>
 
@@ -65,6 +72,19 @@ export default async function AdminDashboardPage() {
       <div className="mt-8">
         <h2 className="mb-4 text-lg font-semibold text-white">Ações Rápidas</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Link
+            href="/admin/membros"
+            className="flex items-center gap-3 rounded-xl border border-navy-800 bg-navy-900/50 p-4 transition-all hover:border-cyan-500/40 hover:bg-navy-800"
+          >
+            <div className="rounded-lg bg-cyan-500/10 p-2 text-cyan-400">
+              <Users size={20} />
+            </div>
+            <div>
+              <p className="font-medium text-white">Cadastrar Membro / Presidência</p>
+              <p className="text-xs text-polar-400">Gerenciar membros, diretoria e administradores</p>
+            </div>
+          </Link>
+
           <Link
             href="/admin/eventos/novo"
             className="flex items-center gap-3 rounded-xl border border-navy-800 bg-navy-900/50 p-4 transition-all hover:border-cyan-500/40 hover:bg-navy-800"
@@ -114,19 +134,6 @@ export default async function AdminDashboardPage() {
             <div>
               <p className="font-medium text-white">Lista de Eventos</p>
               <p className="text-xs text-polar-400">Editar ou remover eventos cadastrados</p>
-            </div>
-          </Link>
-
-          <Link
-            href="/admin/noticias"
-            className="flex items-center gap-3 rounded-xl border border-navy-800 bg-navy-900/50 p-4 transition-all hover:border-cyan-500/40 hover:bg-navy-800"
-          >
-            <div className="rounded-lg bg-cyan-500/10 p-2 text-cyan-400">
-              <FileText size={20} />
-            </div>
-            <div>
-              <p className="font-medium text-white">Lista de Notícias</p>
-              <p className="text-xs text-polar-400">Editar posts publicados</p>
             </div>
           </Link>
 

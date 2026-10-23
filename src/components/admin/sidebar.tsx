@@ -22,6 +22,7 @@ const ADMIN_NAV = [
   { label: 'Eventos', href: '/admin/eventos', icon: Calendar },
   { label: 'Notícias', href: '/admin/noticias', icon: FileText },
   { label: 'Galeria', href: '/admin/galeria', icon: Image },
+  { label: 'Membros', href: '/admin/membros', icon: Users },
   { label: 'Mensagens', href: '/admin/mensagens', icon: MessageSquare },
 ];
 

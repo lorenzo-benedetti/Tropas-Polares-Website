@@ -1,8 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge } from '@/components/ui';
-import { Trash2, Shield, ShieldAlert } from 'lucide-react';
+import { Badge, Button, Input } from '@/components/ui';
+import { Trash2, Shield, ShieldAlert, Plus, X } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 
 interface Admin {
@@ -21,6 +22,39 @@ interface AdminListProps {
 
 export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListProps) {
   const router = useRouter();
+  const [showForm, setShowForm] = useState(false);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setError('');
+
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password, role: 'ADMIN' }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro ao criar administrador');
+
+      setName('');
+      setEmail('');
+      setPassword('');
+      setShowForm(false);
+      router.refresh();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Tem certeza que deseja remover ${name} como administrador? Esta ação não pode ser desfeita.`)) return;
@@ -40,12 +74,84 @@ export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListP
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-white">Administradores do Sistema</h2>
-        {!isChiefAdmin && (
-          <p className="text-xs text-polar-500">Apenas o admin principal pode remover outros administradores</p>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-white">Administradores do Sistema</h2>
+          <p className="text-xs text-polar-400">
+            Membros da presidência e diretoria com permissão de acesso ao painel
+          </p>
+        </div>
+        {!showForm && (
+          <Button onClick={() => setShowForm(true)} leftIcon={<Plus size={16} />} size="sm">
+            Novo Administrador / Presidência
+          </Button>
         )}
       </div>
+
+      {/* Add Admin Form */}
+      {showForm && (
+        <form onSubmit={handleCreate} className="mb-6 rounded-xl border border-cyan-500/30 bg-navy-900/70 p-5 shadow-lg">
+          <div className="flex items-center justify-between mb-4 border-b border-navy-800 pb-3">
+            <div>
+              <h3 className="text-sm font-semibold text-white">Cadastrar Novo Administrador / Membro da Presidência</h3>
+              <p className="text-xs text-polar-400">Ele poderá fazer login no painel administrativo</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="rounded-lg p-1 text-polar-400 hover:bg-white/5 hover:text-white"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          {error && (
+            <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Input
+              id="admin-name"
+              placeholder="Nome completo *"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
+            <Input
+              id="admin-email"
+              type="email"
+              placeholder="Email de login *"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            <Input
+              id="admin-password"
+              type="text"
+              placeholder="Senha de acesso (mín 6 dígitos) *"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="mt-4 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowForm(false)}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" isLoading={isLoading} size="sm">
+              Confirmar Cadastro
+            </Button>
+          </div>
+        </form>
+      )}
 
       <div className="overflow-hidden rounded-xl border border-navy-800">
         <table className="w-full text-left">
