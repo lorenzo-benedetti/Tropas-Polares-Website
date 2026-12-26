@@ -2,11 +2,21 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { z } from 'zod';
+import {
+  GALLERY_CATEGORY_VALUES,
+  galleryCategoryDbValues,
+  normalizeGalleryCategory,
+  type GalleryCategoryValue,
+} from '@/lib/constants';
 
 const createImageSchema = z.object({
   url: z.string().url('URL inválida'),
   title: z.string().optional(),
-  category: z.string().default('geral'),
+  // Aceita valores antigos e os normaliza para as categorias atuais
+  category: z
+    .string()
+    .optional()
+    .transform((v) => normalizeGalleryCategory(v)),
   eventId: z.string().optional(),
 });
 
@@ -24,7 +34,10 @@ export async function GET(request: NextRequest) {
 
     const where: any = {};
     if (category && category !== 'all') {
-      where.category = category;
+      // Inclui registros antigos (ex: "miniaturas" -> "pintura")
+      where.category = (GALLERY_CATEGORY_VALUES as string[]).includes(category)
+        ? { in: galleryCategoryDbValues(category as GalleryCategoryValue) }
+        : category;
     }
 
     const [images, total] = await Promise.all([

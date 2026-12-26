@@ -437,6 +437,43 @@ enum RegistrationStatus {
   REJECTED
 }
 
+// Tropas Parade: inscrições das 3 modalidades
+enum ParadeModality {
+  MOSTRA
+  TROFEUS
+  ABERTO
+}
+
+enum ParadeRegistrationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+model ParadeRegistration {
+  id                String                   @id @default(cuid())
+  edition           String                   @default("2027")
+  modality          ParadeModality
+  name              String
+  email             String
+  whatsapp          String
+  pieceCount        Int?                     @map("piece_count")        // Mostra
+  categories        String[]                                            // Troféus e Aberto (ids de categoria)
+  piecesDescription String?                  @map("pieces_description") @db.Text // Troféus
+  city              String?                                             // Aberto
+  portfolio         String?                                             // Aberto (Instagram ou portfólio)
+  isMember          Boolean                  @default(false) @map("is_member")
+  status            ParadeRegistrationStatus @default(PENDING)
+  validationCode    String?                  @unique @map("validation_code") // Aberto: código de 6 dígitos (Art. 38)
+  createdAt         DateTime                 @default(now()) @map("created_at")
+  updatedAt         DateTime                 @updatedAt @map("updated_at")
+
+  @@index([edition, modality])
+  @@index([email])
+  @@index([createdAt])
+  @@map("parade_registrations")
+}
+
 enum ContactType {
   MEMBRO
   DUVIDA
