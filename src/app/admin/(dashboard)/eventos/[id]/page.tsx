@@ -4,7 +4,7 @@ import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { prisma } from '@/lib/db';
 import { Badge, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
 import { EventForm } from '@/components/admin/event-form';
-import { toLocalInput } from '@/lib/datetime-brt';
+import { eventToFormData } from '@/lib/event-form-data';
 import { EventRegistrations } from '@/components/admin/event-registrations';
 import { AuditLogList } from '@/components/admin/audit-log-list';
 import { EventFormBuilder } from '@/components/admin/event-form-builder';
@@ -35,34 +35,10 @@ export default async function AdminEventoPage({
     : 'inscritos';
   const window = WINDOW_LABELS[registrationWindow(event)];
 
-  const formData = {
-    id: event.id,
-    title: event.title,
-    description: event.description,
-    date: event.date.toISOString().split('T')[0],
-    time: event.time,
-    location: event.location,
-    coverImage: event.coverImage || '',
-    maxParticipants: event.maxParticipants?.toString() || '',
-    googleFormUrl: event.googleFormUrl || '',
-    isPaid: event.isPaid,
-    price: event.price ? String(event.price) : '',
-    published: event.published,
-    featured: event.featured,
-    recurrence: event.recurrence || '',
-    recurrenceDay: event.recurrenceDay || '',
-    responsibleName: event.responsibleName,
-    membersOnly: event.membersOnly,
-    feeNote: event.feeNote || '',
-    registrationEnabled: event.registrationEnabled,
-    registrationOpensAt: toLocalInput(event.registrationOpensAt),
-    registrationClosesAt: toLocalInput(event.registrationClosesAt),
-    waitlistEnabled: event.waitlistEnabled,
-    showParticipants: event.showParticipants,
-    highlightOnHome: event.highlightOnHome,
-    regulationText: event.regulationText || '',
-    regulationPdfUrl: event.regulationPdfUrl || '',
-  };
+  const formData = eventToFormData(event);
+  const owner = event.requestedByMemberId
+    ? await prisma.member.findUnique({ where: { id: event.requestedByMemberId }, select: { name: true } }).catch(() => null)
+    : null;
 
   return (
     <div>
@@ -86,7 +62,15 @@ export default async function AdminEventoPage({
               {event.isPaid && <Badge variant="warning">Com taxa</Badge>}
               <Badge variant="default">{event.showParticipants ? 'Lista pública' : 'Lista privada'}</Badge>
               {event.highlightOnHome && <Badge variant="info">Banner na Home</Badge>}
+              {owner && <Badge variant="default">Evento de membro: {owner.name}</Badge>}
             </div>
+            {!event.published && event.publishRequestedAt && (
+              <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-300">
+                {owner?.name ?? 'O membro'} pediu a publicação em{' '}
+                {event.publishRequestedAt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}.
+                Revise e marque &quot;Publicar evento&quot; na aba Informações. O membro recebe um e-mail.
+              </div>
+            )}
           </div>
           {event.published && (
             <a

@@ -140,6 +140,33 @@ export async function sendRemovalEmail(to: string, name: string, eventTitle: str
   });
 }
 
+/** E-mail ao membro dono: o administrador publicou o evento dele. */
+export async function sendEventPublishedEmail(to: string, name: string, eventTitle: string, slug: string) {
+  return sendEmail({
+    to,
+    subject: `Seu evento "${eventTitle}" foi publicado`,
+    html: emailLayout(
+      `Olá, ${escapeHtml(name)}!`,
+      `<p>A administração aprovou e publicou o evento <strong>${escapeHtml(eventTitle)}</strong>.</p>
+       <p>Ele já está no site e pode receber inscrições: <a href="${siteUrl()}/eventos/${slug}">ver o evento</a>.</p>
+       <p>Você acompanha os inscritos em <a href="${siteUrl()}/membros">Área do Membro → Meus Eventos</a>.</p>`,
+    ),
+  });
+}
+
+/** E-mail aos administradores: um membro enviou um evento para publicação. */
+export async function sendPublishRequestEmail(to: string, memberName: string, eventTitle: string, eventId: string) {
+  return sendEmail({
+    to,
+    subject: `Evento aguardando publicação: ${eventTitle}`,
+    html: emailLayout(
+      'Olá!',
+      `<p><strong>${escapeHtml(memberName)}</strong> terminou de montar o evento <strong>${escapeHtml(eventTitle)}</strong> e pediu a publicação.</p>
+       <p><a href="${siteUrl()}/admin/eventos/${eventId}?aba=informacoes">Revisar e publicar</a></p>`,
+    ),
+  });
+}
+
 /** E-mail avisando que a inscrição foi recusada, com o motivo. */
 export async function sendRejectionEmail(to: string, name: string, eventTitle: string, reason: string) {
   return sendEmail({

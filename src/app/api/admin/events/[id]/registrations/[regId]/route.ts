@@ -1,10 +1,11 @@
 import { NextRequest } from 'next/server';
 import type { Prisma, RegistrationStatus } from '@prisma/client';
 import { prisma } from '@/lib/db';
-import { apiError, apiSuccess, requireAuth } from '@/lib/auth-helpers';
+import { apiError, apiSuccess } from '@/lib/auth-helpers';
+import { requireEventManager } from '@/lib/event-access';
 import { registrationActionSchema } from '@/lib/validators/event';
 import { effectiveFee } from '@/lib/event-fee';
-import { adminActor, logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/audit';
 import {
   ACTIVE_STATUSES,
   promoteFromWaitlist,
@@ -27,8 +28,9 @@ export async function PATCH(
   { params }: { params: { id: string; regId: string } },
 ) {
   try {
-    const auth = await requireAuth();
-    if (!auth.authenticated) return auth.response;
+    // Administrador ou membro dono do evento
+    const manager = await requireEventManager(params.id);
+    if (!manager.ok) return manager.response;
 
     const parsed = registrationActionSchema.safeParse(await request.json());
     if (!parsed.success) return apiError(parsed.error.errors[0]?.message || 'Ação inválida', 400);
@@ -43,7 +45,7 @@ export async function PATCH(
     });
     if (!reg) return apiError('Inscrição não encontrada', 404);
 
-    const actor = adminActor(auth.user);
+    const actor = manager.actor;
     const wasActive = ACTIVE_STATUSES.includes(reg.status);
     let data: Prisma.EventRegistrationUpdateInput = {};
     let action = '';

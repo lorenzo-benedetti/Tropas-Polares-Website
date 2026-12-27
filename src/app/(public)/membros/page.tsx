@@ -7,6 +7,7 @@ import { Container, Button, Input, Textarea } from '@/components/ui';
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
 import { MyRegistrations } from '@/components/features/my-registrations';
+import { MyEvents } from '@/components/features/my-events';
 
 interface MemberInfo {
   id: string;
@@ -19,7 +20,7 @@ export default function MembrosAreaPage() {
   const router = useRouter();
   const [member, setMember] = useState<MemberInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'home' | 'my-registrations' | 'photos' | 'events' | 'manage-events' | 'campaigns' | 'my-campaigns' | 'estatuto' | 'settings'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'my-registrations' | 'my-events' | 'photos' | 'events' | 'manage-events' | 'campaigns' | 'my-campaigns' | 'estatuto' | 'settings'>('home');
 
   useEffect(() => {
     // Sessão Google: o servidor confirma se o e-mail é de um membro ativo
@@ -98,6 +99,9 @@ export default function MembrosAreaPage() {
           <TabButton active={activeTab === 'my-registrations'} onClick={() => setActiveTab('my-registrations')} icon={<Calendar size={14} />}>
             Minhas Inscrições
           </TabButton>
+          <TabButton active={activeTab === 'my-events'} onClick={() => setActiveTab('my-events')} icon={<Calendar size={14} />}>
+            Meus Eventos
+          </TabButton>
           <TabButton active={activeTab === 'events'} onClick={() => setActiveTab('events')} icon={<PlusCircle size={14} />}>
             Solicitar Evento
           </TabButton>
@@ -125,6 +129,7 @@ export default function MembrosAreaPage() {
         {/* Tab content */}
         {activeTab === 'home' && <HomeTab />}
         {activeTab === 'my-registrations' && <MyRegistrations />}
+        {activeTab === 'my-events' && <MyEvents onRequestNew={() => setActiveTab('events')} />}
         {activeTab === 'photos' && <PhotosTab />}
         {activeTab === 'events' && <EventRequestTab />}
         {activeTab === 'manage-events' && member.role === 'COMISSAO_EVENTOS' && <ManageEventsTab />}

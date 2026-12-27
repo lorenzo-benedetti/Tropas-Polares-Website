@@ -1,8 +1,9 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
-import { apiError, apiSuccess, requireAuth } from '@/lib/auth-helpers';
-import { adminActor, logAudit } from '@/lib/audit';
+import { apiError, apiSuccess } from '@/lib/auth-helpers';
+import { requireEventManager } from '@/lib/event-access';
+import { logAudit } from '@/lib/audit';
 import { FIELD_TYPE_VALUES, fieldHasOptions } from '@/lib/form-fields';
 import { promoteFromWaitlist } from '@/lib/event-registration';
 
@@ -54,8 +55,9 @@ const isTemp = (id: string) => id.startsWith('new-');
  */
 export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const auth = await requireAuth();
-    if (!auth.authenticated) return auth.response;
+    // Administrador ou membro dono do evento
+    const manager = await requireEventManager(params.id);
+    if (!manager.ok) return manager.response;
 
     const event = await prisma.event.findUnique({
       where: { id: params.id },
@@ -107,8 +109,9 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
  */
 export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const auth = await requireAuth();
-    if (!auth.authenticated) return auth.response;
+    // Administrador ou membro dono do evento
+    const manager = await requireEventManager(params.id);
+    if (!manager.ok) return manager.response;
 
     const parsed = formSchema.safeParse(await request.json());
     if (!parsed.success) return apiError(parsed.error.errors[0]?.message || 'Formulário inválido', 400);
@@ -233,7 +236,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
 
     if (parts.length) {
       await logAudit({
-        actor: adminActor(auth.user),
+        actor: manager.actor,
         action: 'EVENT_FORM_UPDATE',
         entity: 'Event',
         entityId: event.id,

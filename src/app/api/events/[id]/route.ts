@@ -4,6 +4,8 @@ import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { updateEventSchema } from '@/lib/validators/event';
 import { slugify } from '@/lib/utils';
 import { adminActor, diffFields, logAudit } from '@/lib/audit';
+import { ADMIN_ONLY_EVENT_FIELDS, requireEventManager } from '@/lib/event-access';
+import { sendEventPublishedEmail } from '@/lib/event-registration';
 import { ACTIVE_STATUSES, promoteFromWaitlist } from '@/lib/event-registration';
 import { eventDataFromInput } from '@/lib/event-data';
 
@@ -39,8 +41,8 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
  */
 export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const auth = await requireAuth();
-    if (!auth.authenticated) return auth.response;
+    const manager = await requireEventManager(params.id);
+    if (!manager.ok) return manager.response;
 
     const validation = updateEventSchema.safeParse(await request.json());
     if (!validation.success) {
@@ -58,6 +60,13 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
     }
 
     const update = eventDataFromInput(data);
+    // Membro dono não publica, não destaca na Home: isso é do administrador
+    if (!manager.isAdmin) {
+      for (const field of ADMIN_ONLY_EVENT_FIELDS) delete (update as Record<string, unknown>)[field];
+      delete data.highlightOnHome;
+    }
+    // Admin publicou: limpa o pedido de publicação do membro
+    const publishingNow = manager.isAdmin && data.published === true && !existing.published;
 
     let slug = existing.slug;
     if (data.title && data.title !== existing.title) {
@@ -78,12 +87,21 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
 
     const event = await prisma.event.update({
       where: { id: params.id },
-      data: { ...update, slug },
+      data: { ...update, slug, ...(publishingNow ? { publishRequestedAt: null } : {}) },
     });
+
+    // Avisa o membro dono que o evento dele foi publicado
+    if (publishingNow && existing.requestedByMemberId) {
+      const owner = await prisma.member.findUnique({
+        where: { id: existing.requestedByMemberId },
+        select: { name: true, email: true },
+      });
+      if (owner) await sendEventPublishedEmail(owner.email, owner.name, event.title, event.slug);
+    }
 
     for (const other of unhighlighted) {
       await logAudit({
-        actor: adminActor(auth.user),
+        actor: manager.actor,
         action: 'EVENT_UPDATE',
         entity: 'Event',
         entityId: other.id,
@@ -109,12 +127,14 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
     );
     if (changes) {
       await logAudit({
-        actor: adminActor(auth.user),
-        action: 'EVENT_UPDATE',
+        actor: manager.actor,
+        action: publishingNow ? 'EVENT_PUBLISH' : 'EVENT_UPDATE',
         entity: 'Event',
         entityId: event.id,
         eventId: event.id,
-        summary: `Evento "${event.title}" alterado: ${Object.keys(changes).join(', ')}`,
+        summary: publishingNow
+          ? `Evento "${event.title}" publicado${existing.requestedByMemberId ? ' (evento de membro aprovado para publicação)' : ''}`
+          : `Evento "${event.title}" alterado: ${Object.keys(changes).join(', ')}`,
         changes,
       });
     }

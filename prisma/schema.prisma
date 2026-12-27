@@ -95,6 +95,8 @@ model Event {
   regulationPdfUrl    String?   @map("regulation_pdf_url")
   // Evento proposto por membro (fica como rascunho até o admin publicar)
   requestedByMemberId String?   @map("requested_by_member_id")
+  // O membro dono enviou para publicação (aguarda o admin publicar)
+  publishRequestedAt  DateTime? @map("publish_requested_at")
   cancelledAt         DateTime? @map("cancelled_at")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")

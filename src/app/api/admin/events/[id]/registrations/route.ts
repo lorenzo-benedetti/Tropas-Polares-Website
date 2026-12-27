@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Prisma, RegistrationStatus } from '@prisma/client';
 import { prisma } from '@/lib/db';
-import { apiError, apiSuccess, requireAuth } from '@/lib/auth-helpers';
-import { adminActor, logAudit } from '@/lib/audit';
+import { apiError, apiSuccess } from '@/lib/auth-helpers';
+import { requireEventManager } from '@/lib/event-access';
+import { logAudit } from '@/lib/audit';
 import { buildCsv, csvFileName } from '@/lib/csv';
 import { REGISTRATION_STATUS_LABELS } from '@/lib/event-registration';
 import { effectiveFee } from '@/lib/event-fee';
@@ -24,8 +25,9 @@ function formatAnswer(value: unknown): string {
  */
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const auth = await requireAuth();
-    if (!auth.authenticated) return auth.response;
+    // Administrador ou membro dono do evento
+    const manager = await requireEventManager(params.id);
+    if (!manager.ok) return manager.response;
 
     const event = await prisma.event.findUnique({
       where: { id: params.id },
@@ -101,7 +103,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       });
 
       await logAudit({
-        actor: adminActor(auth.user),
+        actor: manager.actor,
         action: 'REGISTRATIONS_EXPORT',
         entity: 'Event',
         entityId: event.id,
