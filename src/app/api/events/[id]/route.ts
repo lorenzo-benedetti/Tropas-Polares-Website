@@ -70,12 +70,13 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       data: { ...update, slug },
     });
 
-    // "Só membros" do evento vale para a modalidade padrão
+    // Evento com uma só modalidade: "só membros" do evento vale para ela.
+    // Com várias, cada modalidade tem o próprio controle (aba Formulário).
     if (data.membersOnly !== undefined && data.membersOnly !== existing.membersOnly) {
-      await prisma.eventTrack.updateMany({
-        where: { eventId: params.id, title: 'Inscrição' },
-        data: { membersOnly: data.membersOnly },
-      });
+      const trackCount = await prisma.eventTrack.count({ where: { eventId: params.id } });
+      if (trackCount === 1) {
+        await prisma.eventTrack.updateMany({ where: { eventId: params.id }, data: { membersOnly: data.membersOnly } });
+      }
     }
 
     const changes = diffFields(

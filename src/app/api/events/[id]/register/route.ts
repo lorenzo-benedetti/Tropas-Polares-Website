@@ -1,5 +1,7 @@
+import { randomInt } from 'crypto';
 import { NextRequest } from 'next/server';
-import type { RegistrationStatus } from '@prisma/client';
+import { Prisma, type RegistrationStatus } from '@prisma/client';
+import { fieldsForTrack, validateAnswers } from '@/lib/form-fields';
 import { prisma } from '@/lib/db';
 import { apiError, apiSuccess } from '@/lib/auth-helpers';
 import { getGoogleIdentity } from '@/lib/identity';
@@ -27,8 +29,16 @@ function participantActor(identity: { email: string; name: string; member: { id:
 async function findEvent(idOrSlug: string) {
   return prisma.event.findFirst({
     where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }], published: true },
-    include: { tracks: { orderBy: { sortOrder: 'asc' } } },
+    include: {
+      tracks: { orderBy: { sortOrder: 'asc' } },
+      formFields: { orderBy: { sortOrder: 'asc' } },
+    },
   });
+}
+
+/** Código de 6 dígitos (RNG criptográfico). */
+function sixDigitCode(): string {
+  return String(randomInt(100000, 1000000));
 }
 
 /**
@@ -108,6 +118,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       }
     }
 
+    // Perguntas extras desta modalidade (validação no servidor)
+    const checked = validateAnswers(fieldsForTrack(event.formFields, track.id), data.answers);
+    if (!checked.ok) return apiError(checked.error, 400);
+
     // Vagas e lista de espera
     const left = await spotsLeft(event.id, track.id);
     let status: RegistrationStatus;
@@ -123,19 +137,33 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       phone: data.phone,
       memberId: identity.member?.id ?? null,
       status,
-      answers: data.answers ?? undefined,
+      answers: checked.answers,
       cancelledAt: null,
     };
 
-    // Reinscrição após cancelamento reaproveita o registro (mantém o histórico na auditoria)
-    const registration = existing
-      ? await prisma.eventRegistration.update({
-          where: { id: existing.id },
-          data: { ...fields, createdAt: new Date() },
-        })
-      : await prisma.eventRegistration.create({
-          data: { ...fields, eventId: event.id, trackId: track.id, email: identity.email },
-        });
+    // Reinscrição após cancelamento reaproveita o registro (mantém o histórico na auditoria).
+    // Código de 6 dígitos: mantém o anterior; senão gera um novo (repete se colidir).
+    let registration: Awaited<ReturnType<typeof prisma.eventRegistration.create>> | null = null;
+    for (let attempt = 0; attempt < 8 && !registration; attempt++) {
+      const validationCode = track.generateCode ? existing?.validationCode ?? sixDigitCode() : null;
+      try {
+        registration = existing
+          ? await prisma.eventRegistration.update({
+              where: { id: existing.id },
+              data: { ...fields, validationCode, createdAt: new Date() },
+            })
+          : await prisma.eventRegistration.create({
+              data: { ...fields, validationCode, eventId: event.id, trackId: track.id, email: identity.email },
+            });
+      } catch (error) {
+        const collision =
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002' &&
+          String(error.meta?.target ?? '').includes('validation_code');
+        if (!collision) throw error;
+      }
+    }
+    if (!registration) return apiError('Não foi possível gerar o código. Tente novamente.', 500);
 
     await logAudit({
       actor: participantActor(identity),
@@ -156,7 +184,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
           ? 'Inscrição enviada! Ela será confirmada pela organização.'
           : 'Inscrição confirmada!';
 
-    return apiSuccess({ message, status, id: registration.id }, 201);
+    return apiSuccess(
+      { message, status, id: registration.id, trackId: track.id, validationCode: registration.validationCode },
+      201,
+    );
   } catch (error) {
     console.error('POST /api/events/[id]/register error:', error);
     return apiError('Erro ao realizar inscrição', 500);

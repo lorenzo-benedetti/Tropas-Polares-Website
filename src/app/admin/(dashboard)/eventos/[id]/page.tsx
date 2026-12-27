@@ -6,6 +6,7 @@ import { Badge, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui
 import { EventForm, toLocalInput } from '@/components/admin/event-form';
 import { EventRegistrations } from '@/components/admin/event-registrations';
 import { AuditLogList } from '@/components/admin/audit-log-list';
+import { EventFormBuilder } from '@/components/admin/event-form-builder';
 import { formatDate } from '@/lib/utils';
 import { registrationWindow } from '@/lib/event-registration';
 
@@ -28,7 +29,7 @@ export default async function AdminEventoPage({
   const event = await prisma.event.findUnique({ where: { id: params.id } }).catch(() => null);
   if (!event) notFound();
 
-  const tab = ['inscritos', 'informacoes', 'auditoria'].includes(searchParams.aba ?? '')
+  const tab = ['inscritos', 'informacoes', 'formulario', 'auditoria'].includes(searchParams.aba ?? '')
     ? (searchParams.aba as string)
     : 'inscritos';
   const window = WINDOW_LABELS[registrationWindow(event)];
@@ -99,6 +100,7 @@ export default async function AdminEventoPage({
         <TabsList className="mb-6">
           <TabsTrigger value="inscritos">Inscritos</TabsTrigger>
           <TabsTrigger value="informacoes">Informações</TabsTrigger>
+          <TabsTrigger value="formulario">Formulário</TabsTrigger>
           <TabsTrigger value="auditoria">Auditoria</TabsTrigger>
         </TabsList>
 
@@ -110,6 +112,10 @@ export default async function AdminEventoPage({
           <div className="rounded-xl border border-navy-800 bg-navy-900/50 p-6">
             <EventForm initialData={formData} isEditing />
           </div>
+        </TabsContent>
+
+        <TabsContent value="formulario">
+          <EventFormBuilder eventId={event.id} />
         </TabsContent>
 
         <TabsContent value="auditoria">

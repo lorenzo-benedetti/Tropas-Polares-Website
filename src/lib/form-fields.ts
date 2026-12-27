@@ -1,0 +1,106 @@
+import type { FormFieldType } from '@prisma/client';
+
+/** Tipos de campo livre, com o nome mostrado no painel. */
+export const FIELD_TYPES: { value: FormFieldType; label: string; hasOptions: boolean }[] = [
+  { value: 'RADIO', label: 'Pontos (escolha uma opção)', hasOptions: true },
+  { value: 'SELECT', label: 'Lista selecionável', hasOptions: true },
+  { value: 'CHECKBOXES', label: 'Várias opções (marcar mais de uma)', hasOptions: true },
+  { value: 'SHORT_TEXT', label: 'Texto livre pequeno', hasOptions: false },
+  { value: 'LONG_TEXT', label: 'Texto livre grande', hasOptions: false },
+  { value: 'NUMBER', label: 'Número', hasOptions: false },
+  { value: 'ACCEPT', label: 'Declaração (caixa "Li e aceito")', hasOptions: false },
+];
+
+export const FIELD_TYPE_VALUES = FIELD_TYPES.map((t) => t.value) as [FormFieldType, ...FormFieldType[]];
+
+export function fieldHasOptions(type: FormFieldType): boolean {
+  return FIELD_TYPES.find((t) => t.value === type)?.hasOptions ?? false;
+}
+
+export interface FieldDef {
+  id: string;
+  label: string;
+  type: FormFieldType;
+  options: string[];
+  required: boolean;
+  trackId: string | null;
+}
+
+export type AnswerValue = string | string[] | boolean;
+
+const MAX_SHORT = 200;
+const MAX_LONG = 3000;
+
+/** Campos que valem para uma modalidade (gerais + específicos dela). */
+export function fieldsForTrack<T extends { trackId: string | null }>(fields: T[], trackId: string): T[] {
+  return fields.filter((f) => f.trackId === null || f.trackId === trackId);
+}
+
+/**
+ * Valida as respostas contra a definição dos campos.
+ * Respostas a campos que não existem são descartadas.
+ */
+export function validateAnswers(
+  fields: FieldDef[],
+  raw: Record<string, unknown> | undefined,
+): { ok: true; answers: Record<string, AnswerValue> } | { ok: false; error: string } {
+  const answers: Record<string, AnswerValue> = {};
+  const input = raw ?? {};
+
+  for (const field of fields) {
+    const value = input[field.id];
+    const empty =
+      value === undefined ||
+      value === null ||
+      value === false ||
+      (typeof value === 'string' && value.trim() === '') ||
+      (Array.isArray(value) && value.length === 0);
+
+    if (empty) {
+      if (field.required) {
+        return {
+          ok: false,
+          error: field.type === 'ACCEPT' ? `Marque: "${field.label}"` : `Preencha: "${field.label}"`,
+        };
+      }
+      continue;
+    }
+
+    switch (field.type) {
+      case 'RADIO':
+      case 'SELECT':
+        if (typeof value !== 'string' || !field.options.includes(value)) {
+          return { ok: false, error: `Opção inválida em "${field.label}"` };
+        }
+        answers[field.id] = value;
+        break;
+      case 'CHECKBOXES': {
+        if (!Array.isArray(value) || value.some((v) => typeof v !== 'string' || !field.options.includes(v))) {
+          return { ok: false, error: `Opção inválida em "${field.label}"` };
+        }
+        answers[field.id] = Array.from(new Set(value as string[]));
+        break;
+      }
+      case 'SHORT_TEXT':
+      case 'LONG_TEXT': {
+        if (typeof value !== 'string') return { ok: false, error: `Resposta inválida em "${field.label}"` };
+        const max = field.type === 'SHORT_TEXT' ? MAX_SHORT : MAX_LONG;
+        if (value.trim().length > max) return { ok: false, error: `"${field.label}": máximo de ${max} caracteres` };
+        answers[field.id] = value.trim();
+        break;
+      }
+      case 'NUMBER': {
+        const text = typeof value === 'string' ? value.trim().replace(',', '.') : String(value);
+        if (!/^-?\d+(\.\d+)?$/.test(text)) return { ok: false, error: `"${field.label}" precisa ser um número` };
+        answers[field.id] = text;
+        break;
+      }
+      case 'ACCEPT':
+        if (value !== true) return { ok: false, error: `Marque: "${field.label}"` };
+        answers[field.id] = true;
+        break;
+    }
+  }
+
+  return { ok: true, answers };
+}
