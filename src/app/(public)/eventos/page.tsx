@@ -14,13 +14,13 @@ async function getEvents() {
       prisma.event.findMany({
         where: { published: true, date: { gte: now } },
         orderBy: { date: 'asc' },
-        include: { _count: { select: { registrations: true } } },
+        include: { _count: { select: { registrations: { where: { status: { in: ['PENDING', 'CONFIRMED'] } } } } } },
       }),
       prisma.event.findMany({
         where: { published: true, date: { lt: now } },
         orderBy: { date: 'desc' },
         take: 6,
-        include: { _count: { select: { registrations: true } } },
+        include: { _count: { select: { registrations: { where: { status: { in: ['PENDING', 'CONFIRMED'] } } } } } },
       }),
     ]);
     return { upcoming, past };

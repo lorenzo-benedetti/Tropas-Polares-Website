@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { slugify } from '@/lib/utils';
 import { revalidatePath } from 'next/cache';
+import { adminActor, logAudit } from '@/lib/audit';
 
 /**
  * GET /api/admin/requests
@@ -112,7 +113,8 @@ export async function PATCH(request: NextRequest) {
           slug = `${slug}-${Date.now().toString(36)}`;
         }
 
-        await prisma.event.create({
+        // Nasce como RASCUNHO: o admin revisa e publica na página do evento
+        const created = await prisma.event.create({
           data: {
             title: finalTitle,
             slug,
@@ -120,15 +122,32 @@ export async function PATCH(request: NextRequest) {
             date: new Date(finalDate),
             time: finalTime,
             location: finalLocation,
-            published: true,
+            responsibleName: eventRequest.member.name,
+            requestedByMemberId: eventRequest.memberId,
+            published: false,
+            tracks: { create: { title: 'Inscrição' } },
           },
+        });
+
+        await logAudit({
+          actor: adminActor(auth.user),
+          action: 'EVENT_CREATE',
+          entity: 'Event',
+          entityId: created.id,
+          eventId: created.id,
+          summary: `Aprovou a solicitação de ${eventRequest.member.name}: evento "${created.title}" criado como rascunho`,
         });
       }
 
       revalidatePath('/admin/solicitacoes');
       revalidatePath('/admin/eventos');
       revalidatePath('/eventos');
-      return apiSuccess({ message: `Solicitação de evento ${action === 'approve' ? 'aprovada e evento criado' : 'rejeitada'}` });
+      return apiSuccess({
+        message:
+          action === 'approve'
+            ? 'Solicitação aprovada. O evento foi criado como rascunho: revise e publique em Eventos.'
+            : 'Solicitação de evento rejeitada',
+      });
     }
 
     return apiError('Tipo inválido', 400);

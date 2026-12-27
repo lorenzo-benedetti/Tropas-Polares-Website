@@ -4,12 +4,15 @@ import { prisma } from '@/lib/db';
 import { Button, Badge } from '@/components/ui';
 import { formatDate } from '@/lib/utils';
 import { EventActions } from '@/components/admin/event-actions';
+import { ACTIVE_STATUSES } from '@/lib/event-registration';
+
+export const dynamic = 'force-dynamic';
 
 async function getEvents() {
   try {
     const events = await prisma.event.findMany({
       orderBy: { date: 'desc' },
-      include: { _count: { select: { registrations: true } } },
+      include: { _count: { select: { registrations: { where: { status: { in: ACTIVE_STATUSES } } } } } },
     });
     return events;
   } catch {
@@ -70,8 +73,13 @@ export default async function AdminEventosPage() {
               {events.map((event) => (
                 <tr key={event.id} className="bg-navy-900/30 hover:bg-navy-900/60">
                   <td className="px-4 py-3">
-                    <p className="text-sm font-medium text-white">{event.title}</p>
-                    <p className="text-xs text-polar-500">{event.location}</p>
+                    <Link href={`/admin/eventos/${event.id}`} className="text-sm font-medium text-white hover:text-cyan-400">
+                      {event.title}
+                    </Link>
+                    <p className="text-xs text-polar-500">
+                      {event.responsibleName ? `Resp.: ${event.responsibleName} · ` : ''}
+                      {event.location}
+                    </p>
                   </td>
                   <td className="px-4 py-3 text-sm text-polar-300">
                     {formatDate(event.date)}
@@ -88,9 +96,7 @@ export default async function AdminEventosPage() {
                     ) : (
                       <>
                         {event._count.registrations}
-                        {event.maxParticipants && (
-                          <span className="text-polar-500">/{event.maxParticipants}</span>
-                        )}
+                        <span className="text-polar-500">/{event.maxParticipants ?? '∞'}</span>
                       </>
                     )}
                   </td>
