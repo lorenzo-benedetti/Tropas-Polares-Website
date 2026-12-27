@@ -2,14 +2,14 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { hash } from 'bcryptjs';
+import { randomBytes } from 'crypto';
 import { z } from 'zod';
 import { sendMemberWelcomeEmail } from '@/lib/email';
 import { revalidatePath } from 'next/cache';
 
 const createMemberSchema = z.object({
   name: z.string().min(2, 'Nome deve ter pelo menos 2 caracteres'),
-  email: z.string().email('Email inválido'),
-  password: z.string().min(6, 'Senha deve ter pelo menos 6 caracteres'),
+  email: z.string().trim().toLowerCase().email('Email inválido'),
   phone: z.string().optional(),
 });
 
@@ -61,13 +61,16 @@ export async function POST(request: NextRequest) {
 
     const data = validation.data;
 
-    // Check if email already exists
-    const existing = await prisma.member.findUnique({ where: { email: data.email } });
+    // Check if email already exists (sem diferenciar maiúsculas)
+    const existing = await prisma.member.findFirst({
+      where: { email: { equals: data.email, mode: 'insensitive' } },
+    });
     if (existing) {
       return apiError('Já existe um membro com este email', 400);
     }
 
-    const passwordHash = await hash(data.password, 12);
+    // Login é feito só pelo Google: a senha é aleatória e nunca usada
+    const passwordHash = await hash(randomBytes(32).toString('hex'), 10);
 
     const member = await prisma.member.create({
       data: {
@@ -99,8 +102,6 @@ export async function POST(request: NextRequest) {
       const emailResult = await sendMemberWelcomeEmail(
         data.email,
         data.name,
-        data.email,
-        data.password
       );
       emailSent = emailResult.success;
     } catch (emailError) {

@@ -1,56 +1,43 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { jwtVerify } from 'jose';
+import { NextResponse } from 'next/server';
 import { apiError } from '@/lib/auth-helpers';
+import { getGoogleIdentity } from '@/lib/identity';
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.NEXTAUTH_SECRET || 'fallback-secret',
-);
+export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/member/session
- * Check current member session from cookie
+ * 200: conta Google cadastrada como membro ativo
+ * 403: logado no Google, mas o e-mail não é de um membro cadastrado
+ * 401: sem login
  */
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const token = request.cookies.get('member_session')?.value;
+    const identity = await getGoogleIdentity();
 
-    if (!token) {
+    if (!identity) {
       return apiError('Não autenticado', 401);
     }
 
-    const { payload } = await jwtVerify(token, JWT_SECRET);
-
-    if (payload.type !== 'member') {
-      return apiError('Token inválido', 401);
+    if (!identity.member) {
+      return NextResponse.json(
+        {
+          error: 'Este e-mail não está cadastrado como membro.',
+          notMember: true,
+          email: identity.email,
+        },
+        { status: 403 },
+      );
     }
 
     return NextResponse.json({
       member: {
-        id: payload.id,
-        name: payload.name,
-        email: payload.email,
-        role: payload.role || 'MEMBRO',
+        id: identity.member.id,
+        name: identity.member.name,
+        email: identity.member.email,
+        role: identity.member.role || 'MEMBRO',
       },
     });
   } catch {
     return apiError('Sessão expirada', 401);
   }
-}
-
-/**
- * DELETE /api/member/session
- * Logout - clear the session cookie
- */
-export async function DELETE() {
-  const response = NextResponse.json({ message: 'Logout realizado' });
-
-  response.cookies.set('member_session', '', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: 0,
-    path: '/',
-  });
-
-  return response;
 }

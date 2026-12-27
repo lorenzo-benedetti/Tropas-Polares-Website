@@ -1,17 +1,24 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
-import { apiError, apiSuccess } from '@/lib/auth-helpers';
+import { apiError, apiSuccess, requireAuth } from '@/lib/auth-helpers';
+import { getGoogleIdentity } from '@/lib/identity';
 import { eventRegistrationSchema } from '@/lib/validators/event';
 
 /**
  * POST /api/events/[id]/register
- * Public: register for an event (RSVP)
+ * Exige login com conta Google (e-mail verificado).
+ * Eventos marcados como "somente membros" exigem e-mail cadastrado como membro ativo.
  */
 export async function POST(
   request: NextRequest,
   { params }: { params: { id: string } },
 ) {
   try {
+    const identity = await getGoogleIdentity();
+    if (!identity) {
+      return apiError('Entre com a sua conta Google para se inscrever.', 401);
+    }
+
     const body = await request.json();
     const validation = eventRegistrationSchema.safeParse(body);
 
@@ -31,6 +38,13 @@ export async function POST(
       return apiError('Evento não encontrado', 404);
     }
 
+    if (event.membersOnly && !identity.member) {
+      return apiError('Este evento é exclusivo para membros cadastrados.', 403);
+    }
+
+    // O e-mail é sempre o da conta Google verificada (não vem do formulário)
+    const email = identity.email;
+
     // Check max participants
     if (event.maxParticipants && event._count.registrations >= event.maxParticipants) {
       return apiError('Evento lotado! Não há mais vagas disponíveis.', 400);
@@ -41,7 +55,7 @@ export async function POST(
       where: {
         eventId_email: {
           eventId: params.id,
-          email: data.email,
+          email,
         },
       },
     });
@@ -55,7 +69,8 @@ export async function POST(
       data: {
         eventId: params.id,
         name: data.name,
-        email: data.email,
+        email,
+        memberId: identity.member?.id ?? null,
         phone: data.phone || null,
         paymentProofUrl: data.paymentProofUrl || null,
         status: event.isPaid ? 'PENDING' : 'CONFIRMED',
@@ -86,7 +101,6 @@ export async function GET(
   { params }: { params: { id: string } },
 ) {
   try {
-    const { requireAuth } = await import('@/lib/auth-helpers');
     const auth = await requireAuth();
     if (!auth.authenticated) return auth.response;
 
@@ -111,6 +125,9 @@ export async function PATCH(
   { params }: { params: { id: string } }
 ) {
   try {
+    const auth = await requireAuth();
+    if (!auth.authenticated) return auth.response;
+
     const body = await request.json();
     const { registrationId, status } = body;
 
@@ -139,6 +156,9 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
+    const auth = await requireAuth();
+    if (!auth.authenticated) return auth.response;
+
     const body = await request.json();
     const { registrationId } = body;
 

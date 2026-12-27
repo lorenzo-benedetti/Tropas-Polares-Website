@@ -1,10 +1,17 @@
 import { type NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
+import GoogleProvider from 'next-auth/providers/google';
 import { compare } from 'bcryptjs';
 import { prisma } from '@/lib/db';
 
+/** O login com Google só é oferecido quando as chaves OAuth estão configuradas. */
+export const googleAuthConfigured = Boolean(
+  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
+);
+
 export const authOptions: NextAuthOptions = {
   providers: [
+    // Administradores do painel: e-mail e senha (tabela users)
     CredentialsProvider({
       name: 'credentials',
       credentials: {
@@ -45,6 +52,15 @@ export const authOptions: NextAuthOptions = {
         };
       },
     }),
+    // Membros e visitantes: conta Google (identidade verificada)
+    ...(googleAuthConfigured
+      ? [
+          GoogleProvider({
+            clientId: process.env.GOOGLE_CLIENT_ID as string,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+          }),
+        ]
+      : []),
   ],
   session: {
     strategy: 'jwt',
@@ -52,20 +68,35 @@ export const authOptions: NextAuthOptions = {
   },
   pages: {
     signIn: '/admin/login',
-    error: '/admin/login',
+    error: '/membros/login',
   },
   callbacks: {
-    async jwt({ token, user }) {
-      if (user) {
+    async signIn({ account, profile }) {
+      if (account?.provider === 'google') {
+        // Só aceita contas Google com e-mail verificado
+        const google = profile as { email?: string; email_verified?: boolean } | undefined;
+        return Boolean(google?.email) && google?.email_verified === true;
+      }
+      return true;
+    },
+    async jwt({ token, user, account }) {
+      if (account?.provider === 'google') {
+        // Conta Google: NUNCA recebe role (não acessa o painel admin)
+        token.kind = 'google';
+        token.id = token.sub ?? '';
+        delete token.role;
+      } else if (user) {
+        token.kind = 'admin';
         token.id = user.id;
-        token.role = (user as any).role;
+        token.role = user.role;
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
-        (session.user as any).id = token.id;
-        (session.user as any).role = token.role;
+        session.user.id = token.id ?? '';
+        session.user.role = token.role;
+        session.user.kind = token.kind;
       }
       return session;
     },

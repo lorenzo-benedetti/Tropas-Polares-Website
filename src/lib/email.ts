@@ -48,14 +48,9 @@ export async function sendEmail({ to, subject, html, text }: EmailOptions) {
 }
 
 /**
- * Send welcome email to new member with login credentials
+ * Send welcome email to new member (login é feito com a conta Google)
  */
-export async function sendMemberWelcomeEmail(
-  email: string,
-  name: string,
-  username: string,
-  password: string
-) {
+export async function sendMemberWelcomeEmail(email: string, name: string) {
   const html = `
     <!DOCTYPE html>
     <html>
@@ -80,24 +75,18 @@ export async function sendMemberWelcomeEmail(
         <div class="content">
           <p>Olá <strong>${name}</strong>,</p>
           
-          <p>Sua conta foi criada com sucesso no painel de membros da Tropas Polares!</p>
-          
-          <p>Aqui estão seus dados de acesso:</p>
-          
+          <p>Seu cadastro de membro da Tropas Polares foi criado!</p>
+
+          <p>Seu e-mail foi cadastrado como membro. O acesso é feito com a sua <strong>conta Google</strong>, sem senha:</p>
+
           <div class="credentials">
-            <p><span class="label">Usuário/Email:</span> ${username}</p>
-            <p><span class="label">Senha:</span> ${password}</p>
+            <p><span class="label">Use este e-mail Google:</span> ${email}</p>
           </div>
-          
-          <p>Para acessar a área de membros, <a href="${process.env.NEXTAUTH_URL || 'http://localhost:3030'}/membros/login">clique aqui</a>.</p>
-          
-          <p><strong>Recomendações:</strong></p>
-          <ul>
-            <li>Altere sua senha no primeiro acesso</li>
-            <li>Guarde seus dados de acesso com segurança</li>
-            <li>Entre em contato caso tenha dúvidas</li>
-          </ul>
-          
+
+          <p>Para acessar a área de membros, <a href="${process.env.NEXTAUTH_URL || 'http://localhost:3030'}/membros/login">clique aqui</a> e escolha "Entrar com Google".</p>
+
+          <p>Você também usa essa mesma conta para se inscrever em eventos exclusivos de membros, como o Tropas Parade.</p>
+
           <p>Qualquer dúvida, entre em contato através do formulário de contato no site.</p>
           
           <p>Abraços,<br><strong>Tropas Polares</strong></p>
@@ -113,7 +102,7 @@ export async function sendMemberWelcomeEmail(
 
   return sendEmail({
     to: email,
-    subject: 'Bem-vindo à Tropas Polares - Dados de Acesso',
+    subject: 'Bem-vindo à Tropas Polares - Seu acesso de membro',
     html,
   });
 }

@@ -1,9 +1,5 @@
-import { jwtVerify } from 'jose';
 import { NextRequest } from 'next/server';
-
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.NEXTAUTH_SECRET || 'fallback-secret',
-);
+import { getGoogleIdentity } from '@/lib/identity';
 
 interface MemberPayload {
   id: string;
@@ -14,34 +10,19 @@ interface MemberPayload {
 }
 
 /**
- * Verify member JWT token from Authorization header or cookie
+ * Retorna o membro logado (conta Google cujo e-mail está cadastrado e ativo)
+ * ou null. O parâmetro `request` é mantido por compatibilidade com as rotas existentes.
  */
-export async function verifyMemberToken(request: NextRequest): Promise<MemberPayload | null> {
+export async function verifyMemberToken(_request?: NextRequest): Promise<MemberPayload | null> {
   try {
-    let token: string | undefined;
-
-    // Priority 1: Cookie (always set by the last login, most reliable)
-    token = request.cookies.get('member_session')?.value;
-
-    // Priority 2: Authorization header (fallback)
-    if (!token) {
-      const authHeader = request.headers.get('authorization');
-      if (authHeader?.startsWith('Bearer ')) {
-        token = authHeader.slice(7);
-      }
-    }
-
-    if (!token) return null;
-
-    const { payload } = await jwtVerify(token, JWT_SECRET);
-
-    if (payload.type !== 'member') return null;
+    const identity = await getGoogleIdentity();
+    if (!identity?.member) return null;
 
     return {
-      id: payload.id as string,
-      name: payload.name as string,
-      email: payload.email as string,
-      role: (payload.role as string) || 'MEMBRO',
+      id: identity.member.id,
+      name: identity.member.name,
+      email: identity.member.email,
+      role: identity.member.role || 'MEMBRO',
       type: 'member',
     };
   } catch {
@@ -52,7 +33,7 @@ export async function verifyMemberToken(request: NextRequest): Promise<MemberPay
 /**
  * Require member authentication for API routes
  */
-export async function requireMemberAuth(request: NextRequest) {
+export async function requireMemberAuth(request?: NextRequest) {
   const member = await verifyMemberToken(request);
 
   if (!member) {

@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { apiError, apiSuccess } from '@/lib/auth-helpers';
+import { getGoogleIdentity } from '@/lib/identity';
 import { paradeRegistrationSchema } from '@/lib/validators/parade';
 import { PARADE_2027, PARADE_MODALITY_LABELS, getParadeWindows } from '@/lib/parade';
 
@@ -17,7 +18,9 @@ function generateValidationCode(): string {
 
 /**
  * POST /api/parade/register
- * Público: inscrição no Tropas Parade (MOSTRA, TROFEUS ou ABERTO).
+ * Exige login com conta Google (e-mail verificado):
+ *  - MOSTRA e TROFEUS: só membros cadastrados e ativos.
+ *  - ABERTO: qualquer conta Google. A condição de associado vem do cadastro de membros.
  * Para ABERTO, devolve o código de validação de 6 dígitos (Art. 38).
  */
 export async function POST(request: NextRequest) {
@@ -39,11 +42,25 @@ export async function POST(request: NextRequest) {
       return apiSuccess({ message: 'Inscrição recebida.' }, 201);
     }
 
+    // Identidade: conta Google verificada
+    const identity = await getGoogleIdentity();
+    if (!identity) {
+      return apiError('Entre com a sua conta Google para se inscrever.', 401);
+    }
+
     const parsed = paradeRegistrationSchema.safeParse(body);
     if (!parsed.success) {
       return apiError(parsed.error.errors[0]?.message || 'Dados inválidos', 400);
     }
     const data = parsed.data;
+
+    // Mostra e Troféus são exclusivos de membros (Arts. 9 e 12)
+    if (data.modality !== 'ABERTO' && !identity.member) {
+      return apiError(
+        `${PARADE_MODALITY_LABELS[data.modality]} é exclusivo para membros. O e-mail ${identity.email} não está cadastrado como membro ativo.`,
+        403,
+      );
+    }
 
     // Janelas oficiais de inscrição (Art. 2º)
     if (PARADE_2027.enforceWindows) {
@@ -61,12 +78,15 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Evita duplicidade por e-mail e modalidade (também freia spam repetido)
+    const email = identity.email;
+    const isMember = Boolean(identity.member);
+
+    // Evita duplicidade por e-mail e modalidade
     const existing = await prisma.paradeRegistration.findMany({
       where: {
         edition: PARADE_2027.edition,
         modality: data.modality,
-        email: data.email,
+        email,
         status: { not: 'CANCELLED' },
       },
       select: { id: true, categories: true },
@@ -77,13 +97,13 @@ export async function POST(request: NextRequest) {
       const taken = new Set(existing.flatMap((r) => r.categories));
       if (data.categories.some((c) => taken.has(c))) {
         return apiError(
-          'Já existe uma inscrição com este e-mail em uma das categorias escolhidas (Art. 35).',
+          'Já existe uma inscrição desta conta em uma das categorias escolhidas (Art. 35).',
           409,
         );
       }
     } else if (existing.length > 0) {
       return apiError(
-        `Já existe uma inscrição com este e-mail em ${PARADE_MODALITY_LABELS[data.modality]}. Para alterar, fale com a diretoria.`,
+        `Já existe uma inscrição desta conta em ${PARADE_MODALITY_LABELS[data.modality]}. Para alterar, fale com a diretoria.`,
         409,
       );
     }
@@ -92,7 +112,7 @@ export async function POST(request: NextRequest) {
       edition: PARADE_2027.edition,
       modality: data.modality,
       name: data.name,
-      email: data.email,
+      email,
       whatsapp: data.whatsapp,
     } as const;
 
@@ -100,7 +120,7 @@ export async function POST(request: NextRequest) {
 
     if (data.modality === 'MOSTRA') {
       created = await prisma.paradeRegistration.create({
-        data: { ...common, pieceCount: data.pieceCount, isMember: true },
+        data: { ...common, pieceCount: data.pieceCount, isMember },
         select: { id: true, validationCode: true },
       });
     } else if (data.modality === 'TROFEUS') {
@@ -109,7 +129,7 @@ export async function POST(request: NextRequest) {
           ...common,
           categories: data.categories,
           piecesDescription: data.piecesDescription,
-          isMember: true,
+          isMember,
         },
         select: { id: true, validationCode: true },
       });
@@ -123,7 +143,7 @@ export async function POST(request: NextRequest) {
               categories: data.categories,
               city: data.city,
               portfolio: data.portfolio ?? null,
-              isMember: data.isMember,
+              isMember,
               validationCode: generateValidationCode(),
             },
             select: { id: true, validationCode: true },
@@ -142,6 +162,7 @@ export async function POST(request: NextRequest) {
         message: 'Inscrição recebida com sucesso!',
         id: created.id,
         modality: data.modality,
+        isMember,
         validationCode: created.validationCode,
       },
       201,

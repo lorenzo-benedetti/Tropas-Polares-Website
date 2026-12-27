@@ -19,18 +19,16 @@ const optionalText = (max: number) =>
 
 const uniqueList = <T extends string>(values: T[]) => new Set(values).size === values.length;
 
+/**
+ * Campos comuns. O e-mail NÃO vem do formulário: é o e-mail verificado da conta Google
+ * (definido no servidor), assim ninguém inscreve em nome de outra pessoa.
+ */
 const commonFields = {
   name: z
     .string({ required_error: 'Informe seu nome completo' })
     .trim()
     .min(3, 'Informe seu nome completo')
     .max(120, 'Nome muito longo'),
-  email: z
-    .string({ required_error: 'Informe seu e-mail' })
-    .trim()
-    .toLowerCase()
-    .email('E-mail inválido')
-    .max(160, 'E-mail muito longo'),
   whatsapp: z
     .string({ required_error: 'Informe seu WhatsApp' })
     .trim()
@@ -79,7 +77,6 @@ const abertoSchema = z.object({
     .min(2, 'Informe sua cidade')
     .max(80, 'Cidade muito longa'),
   portfolio: optionalText(200),
-  isMember: z.boolean({ required_error: 'Informe se você é associado' }),
   categories: z
     .array(z.enum(ABERTO_CATEGORY_IDS, { errorMap: () => ({ message: 'Categoria inválida' }) }))
     .min(1, 'Selecione pelo menos uma categoria')

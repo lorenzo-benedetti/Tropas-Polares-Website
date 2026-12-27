@@ -3,7 +3,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Copy, Check, AlertTriangle, Info } from 'lucide-react';
-import { Button, Input, Select, Textarea } from '@/components/ui';
+import { Button, Input, Textarea } from '@/components/ui';
+import { signOut } from 'next-auth/react';
+import { GoogleSignInButton } from '@/components/features/google-signin-button';
 import { cn } from '@/lib/utils';
 import {
   ABERTO_CATEGORIES,
@@ -17,6 +19,22 @@ import {
 
 interface SubmitResult {
   validationCode: string | null;
+  isMember: boolean;
+}
+
+/** Quem está logado (conta Google). 
+ull = visitante sem login. */
+export interface Viewer {
+  email: string;
+  name: string;
+  isMember: boolean;
+}
+
+interface AccessProps {
+  windowState: ParadeWindowState;
+  viewer: Viewer | null;
+  /** false quando GOOGLE_CLIENT_ID/SECRET não estão configurados */
+  googleEnabled: boolean;
 }
 
 type SubmitState =
@@ -40,12 +58,16 @@ function useParadeSubmit(modality: ParadeModalityValue) {
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         validationCode?: string | null;
+        isMember?: boolean;
       };
       if (!res.ok) {
         setState({ status: 'error', message: data.error || 'Erro ao enviar inscrição.' });
         return;
       }
-      setState({ status: 'success', result: { validationCode: data.validationCode ?? null } });
+      setState({
+        status: 'success',
+        result: { validationCode: data.validationCode ?? null, isMember: data.isMember ?? false },
+      });
     } catch {
       setState({ status: 'error', message: 'Falha de conexão. Tente novamente.' });
     }
@@ -119,6 +141,95 @@ function FormError({ message }: { message: string }) {
     >
       {message}
     </div>
+  );
+}
+
+function ViewerBar({ viewer }: { viewer: Viewer }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-navy-800 bg-navy-900/60 px-4 py-2.5 text-xs text-polar-300">
+      <span>
+        Inscrevendo como <strong className="text-white">{viewer.name}</strong> ({viewer.email}) ·{' '}
+        <span className={viewer.isMember ? 'text-emerald-400' : 'text-polar-400'}>
+          {viewer.isMember ? 'Membro' : 'Visitante'}
+        </span>
+      </span>
+      <button
+        type="button"
+        onClick={() => void signOut({ callbackUrl: PARADE_PATHS.page })}
+        className="text-cyan-400 underline underline-offset-2 hover:text-cyan-300"
+      >
+        Trocar de conta
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Exige login com Google. Em modalidades exclusivas (memberOnly), exige também
+ * que o e-mail esteja cadastrado como membro ativo.
+ */
+function AccessGate({
+  viewer,
+  googleEnabled,
+  memberOnly,
+  anchor,
+  children,
+}: {
+  viewer: Viewer | null;
+  googleEnabled: boolean;
+  memberOnly: boolean;
+  anchor: string;
+  children: ReactNode;
+}) {
+  if (!viewer) {
+    return (
+      <div className="rounded-xl border border-navy-800 bg-navy-900/50 p-6 text-center sm:p-8">
+        <p className="font-display text-lg font-bold text-white">Entre para se inscrever</p>
+        <p className="mx-auto mt-2 max-w-md text-sm text-polar-400">
+          {memberOnly
+            ? 'Esta inscrição é exclusiva para membros. Entre com o e-mail Google que a diretoria cadastrou para você.'
+            : 'A inscrição exige uma conta Google. Você não precisa ser membro para participar do Parade Aberto.'}
+        </p>
+        <div className="mx-auto mt-5 max-w-xs">
+          {googleEnabled ? (
+            <GoogleSignInButton callbackUrl={`${PARADE_PATHS.page}#${anchor}`} />
+          ) : (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+              O login com Google ainda não está configurado neste site.
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (memberOnly && !viewer.isMember) {
+    return (
+      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-6 text-center sm:p-8">
+        <p className="font-display text-lg font-bold text-white">Inscrição exclusiva para membros</p>
+        <p className="mx-auto mt-2 max-w-md text-sm text-polar-300">
+          A conta <strong className="break-all">{viewer.email}</strong> não está cadastrada como membro
+          ativo. Peça à diretoria para cadastrar este e-mail ou entre com outra conta.
+        </p>
+        <div className="mx-auto mt-5 max-w-xs">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => void signOut({ callbackUrl: `${PARADE_PATHS.page}#${anchor}` })}
+          >
+            Trocar de conta
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <ViewerBar viewer={viewer} />
+      {children}
+    </>
   );
 }
 
@@ -230,7 +341,7 @@ function RegulationLink() {
 
 /* ---------------------------------- Mostra --------------------------------- */
 
-export function MostraForm({ windowState }: { windowState: ParadeWindowState }) {
+export function MostraForm({ windowState, viewer, googleEnabled }: AccessProps) {
   const { state, submit, reset } = useParadeSubmit('MOSTRA');
   const disabled = windowState !== 'open' || state.status === 'submitting';
 
@@ -243,7 +354,7 @@ export function MostraForm({ windowState }: { windowState: ParadeWindowState }) 
     const fd = new FormData(e.currentTarget);
     void submit({
       name: fd.get('name'),
-      email: fd.get('email'),
+
       whatsapp: fd.get('whatsapp'),
       pieceCount: fd.get('pieceCount'),
       memberConfirmed: fd.get('memberConfirmed') === 'on',
@@ -254,9 +365,10 @@ export function MostraForm({ windowState }: { windowState: ParadeWindowState }) 
   return (
     <>
       <ClosedNotice state={windowState} opensLabel={`Período: ${PARADE_2027.membersWindowLabel}.`} />
+      <AccessGate viewer={viewer} googleEnabled={googleEnabled} memberOnly={true} anchor="mostra">
       <FormShell onSubmit={onSubmit}>
-        <Input id="mostra-name" name="name" label="Nome completo *" required placeholder="Seu nome completo" />
-        <Input id="mostra-email" name="email" type="email" label="E-mail *" required placeholder="seu@email.com" />
+        <Input id="mostra-name" name="name" label="Nome completo *" required defaultValue={viewer?.name ?? ''} placeholder="Seu nome completo" />
+        
         <Input id="mostra-whatsapp" name="whatsapp" type="tel" label="WhatsApp *" required placeholder="(41) 99999-9999" />
         <Input
           id="mostra-pieces"
@@ -277,13 +389,14 @@ export function MostraForm({ windowState }: { windowState: ParadeWindowState }) 
           Enviar inscrição na Mostra
         </Button>
       </FormShell>
+      </AccessGate>
     </>
   );
 }
 
 /* --------------------------------- Troféus --------------------------------- */
 
-export function TrofeusForm({ windowState }: { windowState: ParadeWindowState }) {
+export function TrofeusForm({ windowState, viewer, googleEnabled }: AccessProps) {
   const { state, submit, reset } = useParadeSubmit('TROFEUS');
   const [selected, setSelected] = useState<string[]>([]);
   const [categoryError, setCategoryError] = useState('');
@@ -308,7 +421,7 @@ export function TrofeusForm({ windowState }: { windowState: ParadeWindowState })
     const fd = new FormData(e.currentTarget);
     void submit({
       name: fd.get('name'),
-      email: fd.get('email'),
+
       whatsapp: fd.get('whatsapp'),
       categories: selected,
       piecesDescription: fd.get('piecesDescription'),
@@ -323,9 +436,10 @@ export function TrofeusForm({ windowState }: { windowState: ParadeWindowState })
   return (
     <>
       <ClosedNotice state={windowState} opensLabel={`Período: ${PARADE_2027.membersWindowLabel}.`} />
+      <AccessGate viewer={viewer} googleEnabled={googleEnabled} memberOnly={true} anchor="trofeus">
       <FormShell onSubmit={onSubmit}>
-        <Input id="trofeus-name" name="name" label="Nome completo *" required placeholder="Seu nome completo" />
-        <Input id="trofeus-email" name="email" type="email" label="E-mail *" required placeholder="seu@email.com" />
+        <Input id="trofeus-name" name="name" label="Nome completo *" required defaultValue={viewer?.name ?? ''} placeholder="Seu nome completo" />
+        
         <Input id="trofeus-whatsapp" name="whatsapp" type="tel" label="WhatsApp *" required placeholder="(41) 99999-9999" />
 
         <fieldset>
@@ -397,18 +511,17 @@ export function TrofeusForm({ windowState }: { windowState: ParadeWindowState })
           Enviar inscrição nos Troféus Tropas
         </Button>
       </FormShell>
+      </AccessGate>
     </>
   );
 }
 
 /* ------------------------------- Parade Aberto ------------------------------ */
 
-export function AbertoForm({ windowState }: { windowState: ParadeWindowState }) {
+export function AbertoForm({ windowState, viewer, googleEnabled }: AccessProps) {
   const { state, submit, reset } = useParadeSubmit('ABERTO');
   const [selected, setSelected] = useState<string[]>([]);
-  const [member, setMember] = useState('');
   const [categoryError, setCategoryError] = useState('');
-  const [submittedAsMember, setSubmittedAsMember] = useState(false);
   const disabled = windowState !== 'open' || state.status === 'submitting';
 
   if (state.status === 'success') {
@@ -416,10 +529,9 @@ export function AbertoForm({ windowState }: { windowState: ParadeWindowState }) 
       <SuccessCard
         title="Inscrição no Parade Aberto"
         validationCode={state.result.validationCode}
-        isMember={submittedAsMember}
+        isMember={state.result.isMember}
         onReset={() => {
           setSelected([]);
-          setMember('');
           reset();
         }}
       />
@@ -438,15 +550,12 @@ export function AbertoForm({ windowState }: { windowState: ParadeWindowState }) 
       return;
     }
     const fd = new FormData(e.currentTarget);
-    const isMember = member === 'sim';
-    setSubmittedAsMember(isMember);
     void submit({
       name: fd.get('name'),
-      email: fd.get('email'),
+
       whatsapp: fd.get('whatsapp'),
       city: fd.get('city'),
       portfolio: fd.get('portfolio') || undefined,
-      isMember,
       categories: selected,
       acceptRegulation: fd.get('acceptRegulation') === 'on',
       authorshipConfirmed: fd.get('authorshipConfirmed') === 'on',
@@ -463,33 +572,19 @@ export function AbertoForm({ windowState }: { windowState: ParadeWindowState }) 
         state={windowState}
         opensLabel={`O Parade Aberto recebe inscrições de ${PARADE_2027.abertoWindowLabel}.`}
       />
+      <AccessGate viewer={viewer} googleEnabled={googleEnabled} memberOnly={false} anchor="aberto">
       <FormShell onSubmit={onSubmit}>
-        <Input id="aberto-name" name="name" label="Nome completo *" required placeholder="Seu nome completo" />
-        <Input id="aberto-email" name="email" type="email" label="E-mail *" required placeholder="seu@email.com" />
+        <Input id="aberto-name" name="name" label="Nome completo *" required defaultValue={viewer?.name ?? ''} placeholder="Seu nome completo" />
+        
         <Input id="aberto-whatsapp" name="whatsapp" type="tel" label="WhatsApp *" required placeholder="(41) 99999-9999" />
         <Input id="aberto-city" name="city" label="Cidade *" required placeholder="Sua cidade" />
         <Input id="aberto-portfolio" name="portfolio" label="Instagram ou portfólio" placeholder="@usuario ou https://..." />
 
-        <div>
-          <Select
-            id="aberto-member"
-            label="Você é associado do Tropas Polares? *"
-            required
-            placeholder="Selecione..."
-            value={member}
-            onChange={(e) => setMember(e.target.value)}
-            options={[
-              { value: 'sim', label: 'Sim' },
-              { value: 'nao', label: 'Não' },
-            ]}
-          />
-          {member === 'nao' && (
-            <p className="mt-2 text-xs text-polar-400">
-              Taxa de R$ {PARADE_2027.abertoFee},00 para não associados, válida para as duas categorias (Art. 37).
-            </p>
-          )}
-          {member === 'sim' && <p className="mt-2 text-xs text-polar-400">Associados não pagam taxa.</p>}
-        </div>
+        <p className="rounded-lg border border-navy-800 bg-navy-950/40 px-4 py-3 text-xs text-polar-300">
+          {viewer?.isMember
+            ? 'Você é membro: associados não pagam taxa de inscrição.'
+            : `Taxa de R$ ${PARADE_2027.abertoFee},00 para não associados, válida para as duas categorias (Art. 37).`}
+        </p>
 
         <fieldset>
           <legend className="mb-2 block text-sm font-medium text-polar-200">Categorias *</legend>
@@ -528,6 +623,7 @@ export function AbertoForm({ windowState }: { windowState: ParadeWindowState }) 
           Enviar inscrição no Parade Aberto
         </Button>
       </FormShell>
+      </AccessGate>
     </>
   );
 }

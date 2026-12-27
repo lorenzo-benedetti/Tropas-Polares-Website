@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, Badge } from '@/components/ui';
-import { Plus, X, UserCheck, UserX, Trash2, ShieldCheck } from 'lucide-react';
+import { Plus, X, UserCheck, UserX, Trash2 } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 
 interface Member {
@@ -25,7 +25,6 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -39,7 +38,7 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
       const res = await fetch('/api/members', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, phone: phone || undefined }),
+        body: JSON.stringify({ name, email, phone: phone || undefined }),
       });
 
       const data = await res.json();
@@ -47,7 +46,6 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
 
       setName('');
       setEmail('');
-      setPassword('');
       setPhone('');
       setShowForm(false);
       router.refresh();
@@ -82,29 +80,6 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
     router.refresh();
   };
 
-  const promoteMember = async (id: string, name: string) => {
-    if (!confirm(`Promover ${name} a administrador? Ele terá acesso ao painel admin.`)) return;
-
-    try {
-      const res = await fetch(`/api/members/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'promote' }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || 'Erro ao promover membro');
-        return;
-      }
-
-      alert(data.message || `${name} promovido a administrador!`);
-      router.refresh();
-    } catch {
-      alert('Erro ao promover membro');
-    }
-  };
-
   return (
     <div>
       {/* Add member form */}
@@ -128,7 +103,7 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Input
                 id="member-name"
                 placeholder="Nome completo *"
@@ -139,17 +114,9 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
               <Input
                 id="member-email"
                 type="email"
-                placeholder="Email *"
+                placeholder="E-mail Google do membro *"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-              <Input
-                id="member-password"
-                type="text"
-                placeholder="Senha inicial *"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
                 required
               />
               <Input
@@ -214,13 +181,6 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
                   <td className="px-4 py-3 text-sm text-polar-400">{formatDate(member.joinedAt)}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => promoteMember(member.id, member.name)}
-                        className="rounded-lg p-2 text-polar-400 transition-colors hover:bg-cyan-500/10 hover:text-cyan-400"
-                        title="Promover a Administrador"
-                      >
-                        <ShieldCheck size={15} />
-                      </button>
                       <button
                         onClick={() => toggleActive(member.id, member.active)}
                         className="rounded-lg p-2 text-polar-400 transition-colors hover:bg-white/5 hover:text-white"
