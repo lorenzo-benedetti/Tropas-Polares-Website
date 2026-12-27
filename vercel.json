@@ -1,0 +1,5 @@
+{
+  "crons": [
+    { "path": "/api/cron/campaign-rounds", "schedule": "0 12 * * *" }
+  ]
+}

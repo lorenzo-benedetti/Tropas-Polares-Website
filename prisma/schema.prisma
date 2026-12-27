@@ -203,11 +203,13 @@ model AuditLog {
   entity     String   // Event, EventRegistration, User...
   entityId   String?  @map("entity_id")
   eventId    String?  @map("event_id")
+  campaignId String?  @map("campaign_id")
   summary    String
   changes    Json?    // { campo: { de, para } }
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@index([eventId, createdAt])
+  @@index([campaignId, createdAt])
   @@index([createdAt])
   @@index([actorEmail])
   @@map("audit_logs")
@@ -398,14 +400,29 @@ model Campaign {
   status        CampaignStatus @default(UPCOMING)
   leaderId      String         @map("leader_id")
   published     Boolean        @default(false)
+  // Proposta do membro: PENDING até o admin aprovar (campanhas antigas/admin = APPROVED)
+  approvalStatus     ApprovalStatus @default(APPROVED) @map("approval_status")
+  rejectionReason    String?        @map("rejection_reason")
+  publishRequestedAt DateTime?      @map("publish_requested_at")
+  // Inscrições (somente membros)
+  registrationOpen Boolean @default(true) @map("registration_open")
+  maxPlayers       Int?    @map("max_players")
+  // Pontuação escolhida pelo mestre: POINTS | WINS | WINRATE
+  scoringMode String @default("POINTS") @map("scoring_mode")
+  pointsWin   Int    @default(3) @map("points_win")
+  pointsDraw  Int    @default(1) @map("points_draw")
+  pointsLoss  Int    @default(0) @map("points_loss")
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
 
   leader   Member              @relation("CampaignLeader", fields: [leaderId], references: [id])
   players  CampaignPlayer[]
   matches  CampaignMatch[]
+  rounds   CampaignRound[]
+  notices  CampaignNotice[]
 
   @@index([status])
+  @@index([approvalStatus])
   @@index([game])
   @@index([leaderId])
   @@map("campaigns")
@@ -446,14 +463,51 @@ model CampaignMatch {
   confirmedAt DateTime? @map("confirmed_at")
   playedAt    DateTime @default(now()) @map("played_at")
   createdAt   DateTime @default(now()) @map("created_at")
+  roundId     String?  @map("round_id")
 
-  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  player1  Member   @relation("MatchPlayer1", fields: [player1Id], references: [id])
-  player2  Member   @relation("MatchPlayer2", fields: [player2Id], references: [id])
+  campaign Campaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  player1  Member         @relation("MatchPlayer1", fields: [player1Id], references: [id])
+  player2  Member         @relation("MatchPlayer2", fields: [player2Id], references: [id])
+  round    CampaignRound? @relation(fields: [roundId], references: [id], onDelete: SetNull)
 
   @@index([campaignId])
   @@index([player2Id, confirmed])
   @@map("campaign_matches")
+}
+
+// Rodadas de uma campanha/liga (o mestre avança a rodada)
+model CampaignRound {
+  id             String    @id @default(cuid())
+  campaignId     String    @map("campaign_id")
+  number         Int
+  title          String?
+  description    String?   @db.Text // Definição da rodada (missão, regras especiais)
+  startsAt       DateTime  @default(now()) @map("starts_at")
+  endsAt         DateTime? @map("ends_at")
+  closedAt       DateTime? @map("closed_at")
+  reminderSentAt DateTime? @map("reminder_sent_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  campaign Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  matches  CampaignMatch[]
+
+  @@unique([campaignId, number])
+  @@map("campaign_rounds")
+}
+
+// Avisos do mestre aos jogadores
+model CampaignNotice {
+  id         String   @id @default(cuid())
+  campaignId String   @map("campaign_id")
+  title      String
+  body       String   @db.Text
+  authorName String   @map("author_name")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, createdAt])
+  @@map("campaign_notices")
 }
 
 // Finanças do clube (transparência para membros)

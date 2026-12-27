@@ -194,7 +194,7 @@ export function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function emailLayout(greeting: string, body: string): string {
+export function emailLayout(greeting: string, body: string): string {
   return `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;color:#1e293b;max-width:600px;margin:0 auto;padding:20px">
     <h2 style="color:#0f172a">${greeting}</h2>${body}
     <p style="margin-top:24px">Abraços,<br><strong>Tropas Polares</strong></p>

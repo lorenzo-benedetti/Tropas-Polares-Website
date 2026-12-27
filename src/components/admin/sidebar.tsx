@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 const ADMIN_NAV = [
   { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
   { label: 'Eventos', href: '/admin/eventos', icon: Calendar },
+  { label: 'Campanhas', href: '/admin/campanhas', icon: Trophy },
   { label: 'Notícias', href: '/admin/noticias', icon: FileText },
   { label: 'Galeria', href: '/admin/galeria', icon: Image },
   { label: 'Membros', href: '/admin/membros', icon: Users },

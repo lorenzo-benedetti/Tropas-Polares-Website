@@ -1,41 +1,45 @@
 import { NextRequest } from 'next/server';
-import { prisma } from '@/lib/db';
-import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
-import { requireMemberAuth } from '@/lib/member-auth';
-import { slugify } from '@/lib/utils';
+import type { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
+import { prisma } from '@/lib/db';
+import { apiError, apiSuccess } from '@/lib/auth-helpers';
+import { slugify } from '@/lib/utils';
+import { logAudit } from '@/lib/audit';
+import { getAdminActor, getCurrentMember, memberActor } from '@/lib/campaign-access';
+import { adminEmails, campaignEmails, PUBLIC_CAMPAIGN_WHERE } from '@/lib/campaigns';
+import { campaignEditSchema, campaignProposalSchema, firstZodError } from '@/lib/validators/campaign';
+
+export const dynamic = 'force-dynamic';
 
 /**
- * GET /api/campaigns
- * Public: list campaigns (published only unless includeAll=true and admin)
+ * GET /api/campaigns?status=&type=
+ * Público: só campanhas aprovadas e publicadas, com jogadores aprovados.
  */
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
     const type = searchParams.get('type');
-    const includeAll = searchParams.get('includeAll') === 'true';
 
-    const where: any = {};
-
-    // If not requesting all, only show published
-    if (!includeAll) {
-      where.published = true;
-    }
-
-    if (status) where.status = status;
-    if (type) where.type = type;
+    const where: Prisma.CampaignWhereInput = { ...PUBLIC_CAMPAIGN_WHERE };
+    if (status === 'UPCOMING' || status === 'ACTIVE' || status === 'FINISHED') where.status = status;
+    if (type === 'CAMPAIGN' || type === 'LEAGUE') where.type = type;
 
     const campaigns = await prisma.campaign.findMany({
       where,
       orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
-      include: {
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        type: true,
+        game: true,
+        status: true,
+        registrationOpen: true,
+        maxPlayers: true,
         leader: { select: { id: true, name: true } },
-        players: {
-          select: { id: true, memberId: true, faction: true, approved: true, wins: true, losses: true, draws: true, points: true, member: { select: { id: true, name: true } } },
-          orderBy: { points: 'desc' },
-        },
-        _count: { select: { matches: true, players: true } },
+        players: { where: { approved: true }, select: { memberId: true, faction: true } },
+        _count: { select: { matches: { where: { confirmed: true } } } },
       },
     });
 
@@ -46,100 +50,93 @@ export async function GET(request: NextRequest) {
   }
 }
 
+async function uniqueSlug(title: string): Promise<string> {
+  const base = slugify(title) || 'campanha';
+  // "ranking" é a página /campanhas/ranking
+  const existing = base === 'ranking' || (await prisma.campaign.findUnique({ where: { slug: base }, select: { id: true } }));
+  return existing ? `${base}-${Date.now().toString(36)}` : base;
+}
+
 /**
  * POST /api/campaigns
- * Admin: creates campaign directly (published)
- * Leader Member: creates campaign (needs admin to publish)
+ * - Membro ativo: propõe (fica PENDENTE até o admin aprovar).
+ * - Admin: cria já aprovada, escolhendo o mestre entre os membros ativos.
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { title, type, game, description, rules, lore, coverImage, startDate, endDate, duration, leaderId, published, status } = body;
+    // Login primeiro (admin ou membro), depois os dados
+    const admin = await getAdminActor();
+    const member = admin ? null : await getCurrentMember();
+    if (!admin && !member) return apiError('Somente membros podem propor campanhas. Faça login.', 401);
 
-    if (!title || !type || !game || !description) {
-      return apiError('Título, tipo, jogo e descrição são obrigatórios', 400);
-    }
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body) return apiError('Dados inválidos', 400);
 
-    // Generate slug
-    let slug = slugify(title);
-    const existing = await prisma.campaign.findUnique({ where: { slug } });
-    if (existing) slug = `${slug}-${Date.now().toString(36)}`;
-
-    // Try admin auth first (NextAuth session)
-    const adminAuth = await requireAuth();
-    if (adminAuth.authenticated) {
-      // Admin creating - find a member to be leader (or use first admin as placeholder)
-      let finalLeaderId = leaderId;
-
-      if (!finalLeaderId) {
-        // Try to find a member with the admin's email
-        const adminMember = await prisma.member.findUnique({ where: { email: adminAuth.user.email! } });
-        if (adminMember) {
-          finalLeaderId = adminMember.id;
-        } else {
-          // Create a placeholder or use first member
-          const firstMember = await prisma.member.findFirst({ where: { active: true } });
-          finalLeaderId = firstMember?.id;
-          if (!finalLeaderId) {
-            return apiError('Cadastre pelo menos um membro antes de criar campanhas', 400);
-          }
-        }
-      }
+    if (admin) {
+      const parsed = campaignEditSchema.safeParse(body);
+      if (!parsed.success) return apiError(firstZodError(parsed.error), 400);
+      const leaderId = typeof body.leaderId === 'string' ? body.leaderId : '';
+      const leader = leaderId
+        ? await prisma.member.findFirst({ where: { id: leaderId, active: true }, select: { id: true, name: true } })
+        : null;
+      if (!leader) return apiError('Escolha o mestre (membro ativo) da campanha.', 400);
 
       const campaign = await prisma.campaign.create({
-        data: {
-          title, slug, type, game, description,
-          rules: rules || null,
-          lore: lore || null,
-          coverImage: coverImage || null,
-          startDate: startDate ? new Date(startDate) : null,
-          endDate: endDate ? new Date(endDate) : null,
-          duration: duration || null,
-          leaderId: finalLeaderId,
-          status: status || 'UPCOMING',
-          published: published ?? true,
-        },
+        data: { ...parsed.data, slug: await uniqueSlug(parsed.data.title), leaderId: leader.id, approvalStatus: 'APPROVED', published: false },
       });
-
-      // Auto-register the leader as a player
-      await prisma.campaignPlayer.create({
-        data: { campaignId: campaign.id, memberId: campaign.leaderId },
-      }).catch(() => {}); // Ignore if already exists
-
-      revalidatePath('/campanhas');
+      await logAudit({
+        actor: admin.actor,
+        action: 'CAMPAIGN_CREATE',
+        entity: 'Campaign',
+        entityId: campaign.id,
+        campaignId: campaign.id,
+        summary: `Campanha "${campaign.title}" criada pelo admin, mestre: ${leader.name}`,
+      });
       revalidatePath('/admin/campanhas');
-      return apiSuccess({ campaign }, 201);
+      return apiSuccess({ campaign, message: 'Campanha criada como rascunho. Publique quando estiver pronta.' }, 201);
     }
 
-    // Try member auth (cookie or header)
-    const memberAuth = await requireMemberAuth(request);
-    if (!memberAuth.authenticated) {
-      return apiError('Não autorizado. Faça login.', 401);
-    }
+    if (!member) return apiError('Não autorizado', 401);
 
-    // Qualquer membro ativo pode propor; a campanha só vai ao ar quando o admin publicar.
+    const parsed = campaignProposalSchema.safeParse(body);
+    if (!parsed.success) return apiError(firstZodError(parsed.error), 400);
+
+    const pending = await prisma.campaign.count({ where: { leaderId: member.id, approvalStatus: 'PENDING' } });
+    if (pending >= 3) return apiError('Você já tem 3 propostas aguardando aprovação.', 400);
+
     const campaign = await prisma.campaign.create({
       data: {
-        title, slug, type, game, description,
-        rules: rules || null,
-        lore: lore || null,
-        coverImage: coverImage || null,
-        startDate: startDate ? new Date(startDate) : null,
-        endDate: endDate ? new Date(endDate) : null,
-        duration: duration || null,
-        leaderId: memberAuth.member.id,
+        ...parsed.data,
+        slug: await uniqueSlug(parsed.data.title),
+        leaderId: member.id,
         status: 'UPCOMING',
-        published: false, // Líder cria, admin publica
+        published: false,
+        approvalStatus: 'PENDING',
       },
     });
+    // O mestre pode jogar a própria campanha (marcado por padrão)
+    if (body.leaderPlays !== false) {
+      await prisma.campaignPlayer
+        .create({ data: { campaignId: campaign.id, memberId: member.id, approved: true } })
+        .catch(() => undefined);
+    }
 
-    // Auto-register the leader as a player
-    await prisma.campaignPlayer.create({
-      data: { campaignId: campaign.id, memberId: memberAuth.member.id },
-    }).catch(() => {});
+    await logAudit({
+      actor: memberActor(member),
+      action: 'CAMPAIGN_PROPOSE',
+      entity: 'Campaign',
+      entityId: campaign.id,
+      campaignId: campaign.id,
+      summary: `${member.name} propôs "${campaign.title}" (${campaign.type === 'LEAGUE' ? 'liga' : 'campanha'}, ${campaign.game})`,
+    });
+    const emails = await adminEmails();
+    await Promise.all(emails.map((to) => campaignEmails.proposed(to, member.name, campaign.title, campaign.id)));
 
-    revalidatePath('/campanhas');
-    return apiSuccess({ campaign, message: 'Campanha criada! Aguardando publicação pela administração.' }, 201);
+    revalidatePath('/admin/campanhas');
+    return apiSuccess(
+      { campaign, message: 'Proposta enviada! Você recebe um e-mail quando a administração aprovar.' },
+      201,
+    );
   } catch (error) {
     console.error('POST /api/campaigns error:', error);
     return apiError('Erro ao criar campanha', 500);

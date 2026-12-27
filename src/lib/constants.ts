@@ -37,13 +37,14 @@ export type NavLink = {
 export const NAV_LINKS: NavLink[] = [
   { label: 'Início', href: '/' },
   { label: 'Eventos', href: '/eventos' },
+  { label: 'Campanhas', href: '/campanhas' },
   {
     label: 'Comunidade',
     href: '#',
     children: [
       { label: 'Wargames', href: '/wargames', description: 'Jogos e universos que jogamos' },
       { label: 'Pintura', href: '/pintura', description: 'Técnicas e dicas de pintura' },
-      { label: 'Campanhas', href: '/campanhas', description: 'Ligas e campanhas ativas' },
+      { label: 'Ranking / Winrate', href: '/campanhas/ranking', description: 'Winrate dos jogadores por jogo' },
       { label: 'Notícias', href: '/noticias', description: 'Avisos e novidades do clube' },
     ],
   },

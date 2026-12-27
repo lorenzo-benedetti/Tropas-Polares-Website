@@ -25,6 +25,7 @@ export interface AuditEntry {
   entity: string;
   entityId?: string | null;
   eventId?: string | null;
+  campaignId?: string | null;
   summary: string;
   changes?: AuditChanges | null;
 }
@@ -75,6 +76,7 @@ export async function logAudit(entry: AuditEntry): Promise<void> {
         entity: entry.entity,
         entityId: entry.entityId ?? null,
         eventId: entry.eventId ?? null,
+        campaignId: entry.campaignId ?? null,
         summary: entry.summary.slice(0, 500),
         changes: entry.changes ? (entry.changes as Prisma.InputJsonValue) : Prisma.JsonNull,
       },
@@ -106,4 +108,31 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   ADMIN_ADD: 'Administrador adicionado',
   ADMIN_REMOVE: 'Administrador removido',
   ADMIN_RESET_2FA: '2FA de administrador redefinido',
+  CAMPAIGN_PROPOSE: 'Campanha proposta por membro',
+  CAMPAIGN_CREATE: 'Campanha criada',
+  CAMPAIGN_APPROVE: 'Proposta de campanha aprovada',
+  CAMPAIGN_REJECT: 'Proposta de campanha recusada',
+  CAMPAIGN_UPDATE: 'Campanha alterada',
+  CAMPAIGN_DELETE: 'Campanha excluída',
+  CAMPAIGN_PUBLISH: 'Campanha publicada',
+  CAMPAIGN_UNPUBLISH: 'Campanha despublicada',
+  CAMPAIGN_PUBLISH_REQUEST: 'Mestre pediu a publicação',
+  CAMPAIGN_PUBLISH_CANCEL: 'Mestre cancelou o pedido de publicação',
+  CAMPAIGN_ROUND_START: 'Rodada iniciada',
+  CAMPAIGN_ROUND_UPDATE: 'Rodada alterada',
+  CAMPAIGN_ROUND_REMINDER: 'Lembrete de rodada enviada ao mestre',
+  CAMPAIGN_FINISH: 'Campanha encerrada',
+  CAMPAIGN_NOTICE_CREATE: 'Aviso publicado',
+  CAMPAIGN_NOTICE_DELETE: 'Aviso apagado',
+  CAMPAIGN_PLAYER_JOIN: 'Jogador se inscreveu',
+  CAMPAIGN_PLAYER_LEAVE: 'Jogador saiu',
+  CAMPAIGN_PLAYER_APPROVE: 'Inscrição de jogador aprovada',
+  CAMPAIGN_PLAYER_REJECT: 'Inscrição de jogador recusada',
+  CAMPAIGN_PLAYER_REMOVE: 'Jogador retirado',
+  CAMPAIGN_PLAYER_UPDATE: 'Jogador alterado',
+  CAMPAIGN_MATCH_CREATE: 'Partida registrada',
+  CAMPAIGN_MATCH_CONFIRM: 'Partida confirmada',
+  CAMPAIGN_MATCH_REJECT: 'Partida contestada/recusada',
+  CAMPAIGN_MATCH_UPDATE: 'Partida corrigida',
+  CAMPAIGN_MATCH_DELETE: 'Partida apagada',
 };
