@@ -6,6 +6,7 @@ import { adminActor, logAudit } from '@/lib/audit';
 import { buildCsv, csvFileName } from '@/lib/csv';
 import { REGISTRATION_STATUS_LABELS } from '@/lib/event-registration';
 import { effectiveFee } from '@/lib/event-fee';
+import { emailConfigured } from '@/lib/email';
 
 export const dynamic = 'force-dynamic';
 
@@ -76,7 +77,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       const header = [
         'Nº', 'Nome', 'E-mail', 'Celular', 'Membro', 'Modalidade', 'Status', 'Data da inscrição',
         ...(anyFee ? ['Taxa', 'Taxa paga'] : []),
-        'Código', 'Motivo da retirada', 'Retirado por', 'Retirado em',
+        'Código', 'Motivo (retirada/recusa)', 'Retirado/recusado por', 'Retirado/recusado em',
         ...fields.map((f) => f.label),
       ];
       const rows = registrations.map((r, i) => {
@@ -127,6 +128,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     for (const g of grouped) counts[g.status] = g._count._all;
 
     return apiSuccess({
+      emailConfigured: emailConfigured(),
       event: {
         id: event.id,
         title: event.title,
