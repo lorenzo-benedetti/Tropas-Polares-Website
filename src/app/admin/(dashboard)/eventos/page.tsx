@@ -116,9 +116,12 @@ export default async function AdminEventosPage() {
                   <td className="px-4 py-3">
                     {event.published ? (
                       <Badge variant="success">Publicado</Badge>
+                    ) : event.publishRequestedAt ? (
+                      <Badge variant="info">Aguardando publicação</Badge>
                     ) : (
                       <Badge variant="warning">Rascunho</Badge>
                     )}
+                    {event.requestedByMemberId && <p className="mt-1 text-[11px] text-polar-500">Evento de membro</p>}
                   </td>
                   <td className="px-4 py-3">
                     <EventActions eventId={event.id} />

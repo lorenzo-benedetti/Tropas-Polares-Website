@@ -90,6 +90,9 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   EVENT_UPDATE: 'Evento alterado',
   EVENT_DELETE: 'Evento excluído',
   EVENT_FORM_UPDATE: 'Formulário de inscrição alterado',
+  EVENT_PUBLISH: 'Evento publicado',
+  EVENT_PUBLISH_REQUEST: 'Membro pediu a publicação',
+  EVENT_PUBLISH_CANCEL: 'Membro cancelou o pedido de publicação',
   REGISTRATION_CREATE: 'Inscrição feita',
   REGISTRATION_WAITLIST: 'Entrou na lista de espera',
   REGISTRATION_CONFIRM: 'Inscrição confirmada',
@@ -100,4 +103,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   REGISTRATION_CANCEL: 'Inscrição cancelada pelo participante',
   REGISTRATION_FEE: 'Taxa marcada/desmarcada',
   REGISTRATIONS_EXPORT: 'Lista exportada (CSV)',
+  ADMIN_ADD: 'Administrador adicionado',
+  ADMIN_REMOVE: 'Administrador removido',
+  ADMIN_RESET_2FA: '2FA de administrador redefinido',
 };

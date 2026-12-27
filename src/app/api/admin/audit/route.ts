@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { apiError, apiSuccess, requireAuth } from '@/lib/auth-helpers';
+import { requireEventManager } from '@/lib/event-access';
 import { AUDIT_ACTION_LABELS } from '@/lib/audit';
 import { buildCsv } from '@/lib/csv';
 
@@ -13,11 +14,17 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(request: NextRequest) {
   try {
-    const auth = await requireAuth();
-    if (!auth.authenticated) return auth.response;
-
     const { searchParams } = new URL(request.url);
     const eventId = searchParams.get('eventId') || undefined;
+
+    // Auditoria geral: só administrador. De um evento: administrador ou o membro dono
+    if (eventId) {
+      const manager = await requireEventManager(eventId);
+      if (!manager.ok) return manager.response;
+    } else {
+      const auth = await requireAuth();
+      if (!auth.authenticated) return auth.response;
+    }
     const action = searchParams.get('action') || undefined;
     const q = searchParams.get('q')?.trim();
     const from = searchParams.get('from');

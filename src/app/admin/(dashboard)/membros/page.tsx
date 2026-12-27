@@ -54,6 +54,14 @@ export default async function AdminMembrosPage() {
   const chiefEmails = getSuperAdminEmails();
   const isChiefAdmin = chiefEmails.includes(currentUserEmail.trim().toLowerCase());
 
+  // Para ser admin precisa ser membro ativo
+  const activeMemberEmails = new Set(members.filter((m) => m.active).map((m) => m.email.trim().toLowerCase()));
+  const adminEmails = new Set(admins.map((a) => a.email.trim().toLowerCase()));
+  const adminRows = admins.map((a) => ({ ...a, isMember: activeMemberEmails.has(a.email.trim().toLowerCase()) }));
+  const eligibleMembers = members
+    .filter((m) => m.active && !adminEmails.has(m.email.trim().toLowerCase()))
+    .map((m) => ({ id: m.id, name: m.name, email: m.email }));
+
   return (
     <div>
       <div className="mb-8">
@@ -65,10 +73,11 @@ export default async function AdminMembrosPage() {
 
       {/* Admin list */}
       <AdminList
-        admins={admins}
+        admins={adminRows}
         isChiefAdmin={isChiefAdmin}
         currentUserEmail={currentUserEmail}
         chiefEmails={chiefEmails}
+        eligibleMembers={eligibleMembers}
       />
 
       {/* Members */}

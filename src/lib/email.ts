@@ -10,14 +10,25 @@ interface EmailOptions {
   text?: string;
 }
 
-export async function sendEmail({ to, subject, html, text }: EmailOptions) {
+/** O envio de e-mail está configurado (variáveis SMTP na Vercel)? */
+export function emailConfigured(): boolean {
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+
+export interface EmailResult {
+  success: boolean;
+  /** true quando o SMTP não está configurado (nada foi enviado) */
+  notConfigured?: boolean;
+  messageId?: string;
+  error?: string;
+}
+
+export async function sendEmail({ to, subject, html, text }: EmailOptions): Promise<EmailResult> {
   try {
-    // If SMTP not configured, log to console (development)
-    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-      console.log(`[EMAIL] To: ${to}`);
-      console.log(`[EMAIL] Subject: ${subject}`);
-      console.log(`[EMAIL] HTML: ${html}`);
-      return { success: true, message: 'Email logged (SMTP not configured)' };
+    // Sem SMTP: NÃO envia. Fica só no log do servidor, e quem chamou é avisado.
+    if (!emailConfigured()) {
+      console.warn(`[EMAIL NÃO ENVIADO: SMTP não configurado] Para: ${to} | Assunto: ${subject}`);
+      return { success: false, notConfigured: true, error: 'SMTP não configurado' };
     }
 
     const nodemailer = require('nodemailer');

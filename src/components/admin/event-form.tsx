@@ -40,9 +40,13 @@ interface EventFormData {
 interface EventFormProps {
   initialData?: Partial<EventFormData> & { id?: string };
   isEditing?: boolean;
+  /** 'member' = membro dono editando o próprio evento (sem publicar/destacar) */
+  mode?: 'admin' | 'member';
 }
 
-export function EventForm({ initialData, isEditing = false }: EventFormProps) {
+export function EventForm({ initialData, isEditing = false, mode = 'admin' }: EventFormProps) {
+  const isMember = mode === 'member';
+  const basePath = isMember ? '/membros/eventos' : '/admin/eventos';
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -198,7 +202,7 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
       }
 
       // Volta para a página do evento (inscritos), ou abre o evento recém-criado
-      router.push(saved?.id ? `/admin/eventos/${saved.id}` : '/admin/eventos');
+      router.push(saved?.id ? `${basePath}/${saved.id}` : basePath);
       router.refresh();
     } catch (err: any) {
       setError(err.message || 'Erro ao salvar evento');
@@ -494,33 +498,42 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
                 Somente para membros
               </span>
             </label>
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                name="published"
-                checked={form.published}
-                onChange={handleChange}
-                className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500 focus:ring-cyan-500"
-              />
-              <span className="text-sm text-polar-200">
-                Publicar evento (visível no site)
-              </span>
-            </label>
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                name="highlightOnHome"
-                checked={form.highlightOnHome}
-                onChange={handleChange}
-                className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500 focus:ring-cyan-500"
-              />
-              <span className="text-sm text-polar-200">
-                Banner de destaque no topo da Home
-                <span className="block text-xs text-polar-500">
-                  Só um evento por vez. Some sozinho quando as inscrições encerram ou o evento passa.
-                </span>
-              </span>
-            </label>
+            {isMember ? (
+              <p className="rounded-lg border border-navy-800 bg-navy-950/40 px-3 py-2 text-xs text-polar-400">
+                Publicar no site e destacar na Home são feitos pela administração. Quando terminar de montar o
+                evento, use &quot;Enviar para publicação&quot;.
+              </p>
+            ) : (
+              <>
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="published"
+                    checked={form.published}
+                    onChange={handleChange}
+                    className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500 focus:ring-cyan-500"
+                  />
+                  <span className="text-sm text-polar-200">
+                    Publicar evento (visível no site)
+                  </span>
+                </label>
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="highlightOnHome"
+                    checked={form.highlightOnHome}
+                    onChange={handleChange}
+                    className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500 focus:ring-cyan-500"
+                  />
+                  <span className="text-sm text-polar-200">
+                    Banner de destaque no topo da Home
+                    <span className="block text-xs text-polar-500">
+                      Só um evento por vez. Some sozinho quando as inscrições encerram ou o evento passa.
+                    </span>
+                  </span>
+                </label>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -553,7 +566,7 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
         <Button type="submit" isLoading={isLoading} leftIcon={<Save size={16} />}>
           {isEditing ? 'Salvar Alterações' : 'Criar Evento'}
         </Button>
-        <Link href="/admin/eventos">
+        <Link href={isMember ? '/membros' : '/admin/eventos'}>
           <Button type="button" variant="ghost" leftIcon={<ArrowLeft size={16} />}>
             Voltar
           </Button>

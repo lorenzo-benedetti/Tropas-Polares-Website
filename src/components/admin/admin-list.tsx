@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Input } from '@/components/ui';
+import { Badge, Button } from '@/components/ui';
 import { Trash2, Shield, ShieldAlert, Plus, X, KeyRound } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 
@@ -13,6 +13,14 @@ interface Admin {
   role: string;
   createdAt: Date;
   totpEnabledAt?: Date | null;
+  /** É membro ativo? (sem isso, não tem acesso ao painel) */
+  isMember?: boolean;
+}
+
+interface EligibleMember {
+  id: string;
+  name: string;
+  email: string;
 }
 
 interface AdminListProps {
@@ -21,6 +29,8 @@ interface AdminListProps {
   currentUserEmail: string;
   /** E-mails de administradores chefes (protegidos contra remoção) */
   chiefEmails?: string[];
+  /** Membros ativos que ainda não são administradores */
+  eligibleMembers?: EligibleMember[];
 }
 
 export function AdminList({
@@ -28,16 +38,20 @@ export function AdminList({
   isChiefAdmin,
   currentUserEmail,
   chiefEmails = [],
+  eligibleMembers = [],
 }: AdminListProps) {
   const router = useRouter();
   const [showForm, setShowForm] = useState(false);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [memberId, setMemberId] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!memberId) {
+      setError('Escolha um membro.');
+      return;
+    }
     setIsLoading(true);
     setError('');
 
@@ -45,14 +59,13 @@ export function AdminList({
       const res = await fetch('/api/admin/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, role: 'ADMIN' }),
+        body: JSON.stringify({ memberId, role: 'ADMIN' }),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao criar administrador');
 
-      setName('');
-      setEmail('');
+      setMemberId('');
       setShowForm(false);
       router.refresh();
     } catch (err: any) {
@@ -131,23 +144,35 @@ export function AdminList({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              id="admin-name"
-              placeholder="Nome completo *"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-            <Input
-              id="admin-email"
-              type="email"
-              placeholder="E-mail Google *"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
+          {eligibleMembers.length === 0 ? (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-300">
+              Nenhum membro ativo disponível. Para ser administrador, a pessoa precisa primeiro ser cadastrada como
+              membro (em &quot;Membros do Clube&quot;, abaixo).
+            </p>
+          ) : (
+            <div>
+              <label htmlFor="admin-member" className="mb-1.5 block text-sm font-medium text-polar-200">
+                Membro *
+              </label>
+              <select
+                id="admin-member"
+                value={memberId}
+                onChange={(e) => setMemberId(e.target.value)}
+                required
+                className="w-full rounded-lg border border-navy-700 bg-navy-900 px-3 py-2.5 text-sm text-white focus:border-cyan-500 focus:outline-none"
+              >
+                <option value="">Escolha um membro ativo...</option>
+                {eligibleMembers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.email})
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-polar-500">
+                Para ser administrador, precisa ser membro. Se deixar de ser membro ativo, perde o acesso ao painel.
+              </p>
+            </div>
+          )}
 
           <div className="mt-4 flex items-center justify-end gap-2">
             <Button
@@ -199,11 +224,16 @@ export function AdminList({
                   </td>
                   <td className="px-4 py-3 text-sm text-polar-300">{admin.email}</td>
                   <td className="px-4 py-3">
-                    {isChief ? (
-                      <Badge variant="warning">Admin Chefe</Badge>
-                    ) : (
-                      <Badge variant="info">{admin.role}</Badge>
-                    )}
+                    <div className="flex flex-wrap gap-1">
+                      {isChief ? (
+                        <Badge variant="warning">Admin Chefe</Badge>
+                      ) : (
+                        <Badge variant="info">{admin.role}</Badge>
+                      )}
+                      {!isChief && admin.isMember === false && (
+                        <Badge variant="error">Não é membro · sem acesso</Badge>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     {admin.totpEnabledAt ? (

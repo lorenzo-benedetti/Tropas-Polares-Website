@@ -1,14 +1,16 @@
 import { NextRequest } from 'next/server';
 import type { Prisma, RegistrationStatus } from '@prisma/client';
 import { prisma } from '@/lib/db';
-import { apiError, apiSuccess, requireAuth } from '@/lib/auth-helpers';
+import { apiError, apiSuccess } from '@/lib/auth-helpers';
+import { requireEventManager } from '@/lib/event-access';
 import { registrationActionSchema } from '@/lib/validators/event';
 import { effectiveFee } from '@/lib/event-fee';
-import { adminActor, logAudit } from '@/lib/audit';
+import { logAudit } from '@/lib/audit';
 import {
   ACTIVE_STATUSES,
   promoteFromWaitlist,
   REGISTRATION_STATUS_LABELS,
+  sendRejectionEmail,
   sendRemovalEmail,
   spotsLeft,
 } from '@/lib/event-registration';
@@ -26,8 +28,9 @@ export async function PATCH(
   { params }: { params: { id: string; regId: string } },
 ) {
   try {
-    const auth = await requireAuth();
-    if (!auth.authenticated) return auth.response;
+    // Administrador ou membro dono do evento
+    const manager = await requireEventManager(params.id);
+    if (!manager.ok) return manager.response;
 
     const parsed = registrationActionSchema.safeParse(await request.json());
     if (!parsed.success) return apiError(parsed.error.errors[0]?.message || 'Ação inválida', 400);
@@ -42,7 +45,7 @@ export async function PATCH(
     });
     if (!reg) return apiError('Inscrição não encontrada', 404);
 
-    const actor = adminActor(auth.user);
+    const actor = manager.actor;
     const wasActive = ACTIVE_STATUSES.includes(reg.status);
     let data: Prisma.EventRegistrationUpdateInput = {};
     let action = '';
@@ -63,8 +66,10 @@ export async function PATCH(
       case 'reject':
         if (reg.status === 'REJECTED') return apiError('Inscrição já recusada', 400);
         nextStatus = 'REJECTED';
+        // O motivo fica no mesmo campo da retirada (aparece no detalhe e em "Minhas inscrições")
+        data = { removedReason: input.reason, removedAt: new Date(), removedBy: actor.email || actor.name };
         action = 'REGISTRATION_REJECT';
-        summary = `Recusou a inscrição de ${reg.name}`;
+        summary = `Recusou a inscrição de ${reg.name}. Motivo: ${input.reason}`;
         break;
       case 'remove':
         if (reg.status === 'REMOVED') return apiError('Participante já retirado', 400);
@@ -107,31 +112,48 @@ export async function PATCH(
       data: { ...data, ...(nextStatus ? { status: nextStatus } : {}) },
     });
 
+    // Avisa a pessoa por e-mail (retirada ou recusa), com o motivo
+    let emailSent: boolean | undefined;
+    let emailNotConfigured = false;
+    let emailError: string | undefined;
+    if (input.action === 'remove' || input.action === 'reject') {
+      const result =
+        input.action === 'remove'
+          ? await sendRemovalEmail(reg.email, reg.name, reg.event.title, input.reason)
+          : await sendRejectionEmail(reg.email, reg.name, reg.event.title, input.reason);
+      emailSent = result.success;
+      emailNotConfigured = Boolean(result.notConfigured);
+      emailError = result.success ? undefined : result.error;
+    }
+
+    const emailNote =
+      emailSent === undefined
+        ? ''
+        : emailSent
+          ? ' · e-mail enviado'
+          : emailNotConfigured
+            ? ' · e-mail NÃO enviado (SMTP não configurado)'
+            : ` · e-mail NÃO enviado (${emailError ?? 'erro'})`;
+
     await logAudit({
       actor,
       action,
       entity: 'EventRegistration',
       entityId: reg.id,
       eventId: reg.eventId,
-      summary: `${summary} (${reg.email}) em "${reg.event.title}"`,
+      summary: `${summary} (${reg.email}) em "${reg.event.title}"${emailNote}`,
       changes: {
         ...(nextStatus ? { status: { de: reg.status, para: nextStatus } } : {}),
         ...(input.action === 'fee' ? { taxaPaga: { de: reg.feePaid, para: input.paid } } : {}),
-        ...(input.action === 'remove' ? { motivo: { de: null, para: input.reason } } : {}),
+        ...(input.action === 'remove' || input.action === 'reject' ? { motivo: { de: null, para: input.reason } } : {}),
       },
     });
-
-    let emailSent: boolean | undefined;
-    if (input.action === 'remove') {
-      const result = await sendRemovalEmail(reg.email, reg.name, reg.event.title, input.reason);
-      emailSent = result.success;
-    }
 
     // Saiu uma vaga: chama o próximo da lista de espera
     const nowActive = nextStatus ? ACTIVE_STATUSES.includes(nextStatus) : wasActive;
     if (wasActive && !nowActive) await promoteFromWaitlist(reg.eventId);
 
-    return apiSuccess({ registration: updated, emailSent });
+    return apiSuccess({ registration: updated, emailSent, emailNotConfigured, emailError });
   } catch (error) {
     console.error('PATCH /api/admin/events/[id]/registrations/[regId] error:', error);
     return apiError('Erro ao atualizar inscrição', 500);
