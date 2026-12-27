@@ -2,8 +2,9 @@ import { withAuth } from 'next-auth/middleware';
 import { NextResponse } from 'next/server';
 
 /**
- * Protege /admin. Só administradores (token com `role`) entram.
- * Contas Google de membros/visitantes não possuem role e são redirecionadas ao login do admin.
+ * Protege /admin. Só tokens com `role` (administradores) entram.
+ * - Admin por e-mail/senha, ou conta Google listada como administrador.
+ * - Conta Google comum é levada ao login do admin com aviso de "sem permissão".
  */
 export default withAuth(
   function middleware(req) {
@@ -12,9 +13,10 @@ export default withAuth(
     const isAdminRoute = req.nextUrl.pathname.startsWith('/admin');
     const isLoginPage = req.nextUrl.pathname === '/admin/login';
 
-    // Sem permissão de admin: login do admin
     if (isAdminRoute && !isLoginPage && !isAdmin) {
-      return NextResponse.redirect(new URL('/admin/login', req.url));
+      const url = new URL('/admin/login', req.url);
+      if (token) url.searchParams.set('erro', 'sem-permissao');
+      return NextResponse.redirect(url);
     }
 
     // Admin já logado na página de login: vai para o painel
@@ -26,15 +28,8 @@ export default withAuth(
   },
   {
     callbacks: {
-      authorized: ({ token, req }) => {
-        const isLoginPage = req.nextUrl.pathname === '/admin/login';
-
-        // Allow login page access without auth
-        if (isLoginPage) return true;
-
-        // Require an admin token for all other admin routes
-        return Boolean(token?.role);
-      },
+      // A decisão fica na função acima (evita a página genérica do NextAuth)
+      authorized: () => true,
     },
   },
 );

@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db';
 import { getSession } from '@/lib/auth-helpers';
 import { MemberAdmin } from '@/components/admin/member-admin';
 import { AdminList } from '@/components/admin/admin-list';
+import { getSuperAdminEmails } from '@/lib/admin-access';
 
 async function getMembers() {
   try {
@@ -48,8 +49,9 @@ export default async function AdminMembrosPage() {
 
   const activeCount = members.filter((m) => m.active).length;
   const currentUserEmail = session?.user?.email || '';
-  // O admin chefe é o admin@tropaspolares.com.br (primeiro admin criado no seed)
-  const isChiefAdmin = currentUserEmail === 'admin@tropaspolares.com.br';
+  // Admin chefe: admin@tropaspolares.com.br (seed) ou e-mails de ADMIN_GOOGLE_EMAILS
+  const chiefEmails = ['admin@tropaspolares.com.br', ...getSuperAdminEmails()];
+  const isChiefAdmin = chiefEmails.includes(currentUserEmail.trim().toLowerCase());
 
   return (
     <div>
@@ -61,7 +63,12 @@ export default async function AdminMembrosPage() {
       </div>
 
       {/* Admin list */}
-      <AdminList admins={admins} isChiefAdmin={isChiefAdmin} currentUserEmail={currentUserEmail} />
+      <AdminList
+        admins={admins}
+        isChiefAdmin={isChiefAdmin}
+        currentUserEmail={currentUserEmail}
+        chiefEmails={chiefEmails}
+      />
 
       {/* Members */}
       <div className="mt-10">

@@ -3,6 +3,7 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import GoogleProvider from 'next-auth/providers/google';
 import { compare } from 'bcryptjs';
 import { prisma } from '@/lib/db';
+import { resolveGoogleAdmin } from '@/lib/admin-access';
 
 /** O login com Google só é oferecido quando as chaves OAuth estão configuradas. */
 export const googleAuthConfigured = Boolean(
@@ -81,10 +82,23 @@ export const authOptions: NextAuthOptions = {
     },
     async jwt({ token, user, account }) {
       if (account?.provider === 'google') {
-        // Conta Google: NUNCA recebe role (não acessa o painel admin)
+        // Conta Google: membro/visitante. Só recebe role se o e-mail for de
+        // administrador (ADMIN_GOOGLE_EMAILS ou cadastrado em Administradores).
         token.kind = 'google';
         token.id = token.sub ?? '';
         delete token.role;
+        if (token.email) {
+          try {
+            const admin = await resolveGoogleAdmin(token.email, token.name ?? '');
+            if (admin) {
+              token.id = admin.id;
+              token.role = admin.role;
+            }
+          } catch (error) {
+            // Sem banco: entra sem acesso admin, mas o login não quebra
+            console.error('resolveGoogleAdmin error:', error);
+          }
+        }
       } else if (user) {
         token.kind = 'admin';
         token.id = user.id;

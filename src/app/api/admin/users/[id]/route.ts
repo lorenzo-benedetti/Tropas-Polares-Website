@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
+import { isSuperAdminEmail } from '@/lib/admin-access';
 import { hash } from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
 
@@ -128,8 +129,11 @@ export async function DELETE(
       return apiError('Acesso negado', 403);
     }
 
-    // Only chief admin can delete other admins
-    if (auth.user?.email !== 'admin@tropaspolares.com.br') {
+    // Only chief admins (seed admin or ADMIN_GOOGLE_EMAILS) can delete other admins
+    const isChief = (email?: string | null) =>
+      email === 'admin@tropaspolares.com.br' || isSuperAdminEmail(email);
+
+    if (!isChief(auth.user?.email)) {
       return apiError('Apenas o administrador principal pode remover outros administradores', 403);
     }
 
@@ -140,7 +144,7 @@ export async function DELETE(
 
     // Cannot delete chief admin
     const targetUser = await prisma.user.findUnique({ where: { id: params.id } });
-    if (targetUser?.email === 'admin@tropaspolares.com.br') {
+    if (isChief(targetUser?.email)) {
       return apiError('Não é possível remover o administrador principal', 400);
     }
 

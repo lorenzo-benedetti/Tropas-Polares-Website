@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { signIn } from 'next-auth/react';
+import { useEffect, useState } from 'react';
+import { signIn, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Snowflake, LogIn } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
+import { GoogleSignInButton } from '@/components/features/google-signin-button';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -12,6 +13,14 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [noPermission, setNoPermission] = useState(false);
+
+  useEffect(() => {
+    // Conta Google logada, mas sem acesso de administrador
+    if (new URLSearchParams(window.location.search).get('erro') === 'sem-permissao') {
+      setNoPermission(true);
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,6 +62,29 @@ export default function AdminLoginPage() {
             Tropas Polares - Área da Diretoria
           </p>
         </div>
+
+        {noPermission && (
+          <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+            Esta conta Google não tem acesso de administrador.{' '}
+            <button
+              type="button"
+              onClick={() => void signOut({ callbackUrl: '/admin/login' })}
+              className="underline underline-offset-2 hover:text-white"
+            >
+              Trocar de conta
+            </button>
+          </div>
+        )}
+
+        {/* Login com Google (administradores autorizados) */}
+        <div className="mb-4 rounded-xl border border-navy-800 bg-navy-900/80 p-6 backdrop-blur-sm">
+          <GoogleSignInButton callbackUrl="/admin" label="Entrar com Google" />
+          <p className="mt-3 text-center text-xs text-polar-500">
+            Para administradores cadastrados com e-mail Google
+          </p>
+        </div>
+
+        <p className="mb-4 text-center text-xs uppercase tracking-wide text-polar-600">ou com e-mail e senha</p>
 
         {/* Login Form */}
         <form

@@ -18,9 +18,16 @@ interface AdminListProps {
   admins: Admin[];
   isChiefAdmin: boolean;
   currentUserEmail: string;
+  /** E-mails de administradores chefes (protegidos contra remoção) */
+  chiefEmails?: string[];
 }
 
-export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListProps) {
+export function AdminList({
+  admins,
+  isChiefAdmin,
+  currentUserEmail,
+  chiefEmails = ['admin@tropaspolares.com.br'],
+}: AdminListProps) {
   const router = useRouter();
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
@@ -168,7 +175,7 @@ export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListP
           </thead>
           <tbody className="divide-y divide-navy-800">
             {admins.map((admin) => {
-              const isChief = admin.email === 'admin@tropaspolares.com.br';
+              const isChief = chiefEmails.includes(admin.email.trim().toLowerCase());
               const isSelf = admin.email === currentUserEmail;
 
               return (
