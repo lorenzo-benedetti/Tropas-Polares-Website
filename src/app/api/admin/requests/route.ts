@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
-import { slugify } from '@/lib/utils';
+import { parseCalendarDate, slugify } from '@/lib/utils';
 import { revalidatePath } from 'next/cache';
 import { adminActor, logAudit } from '@/lib/audit';
 
@@ -119,7 +119,7 @@ export async function PATCH(request: NextRequest) {
             title: finalTitle,
             slug,
             description: finalDescription,
-            date: new Date(finalDate),
+            date: parseCalendarDate(finalDate),
             time: finalTime,
             location: finalLocation,
             responsibleName: eventRequest.member.name,

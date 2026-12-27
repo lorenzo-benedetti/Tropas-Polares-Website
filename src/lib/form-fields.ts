@@ -9,7 +9,22 @@ export const FIELD_TYPES: { value: FormFieldType; label: string; hasOptions: boo
   { value: 'LONG_TEXT', label: 'Texto livre grande', hasOptions: false },
   { value: 'NUMBER', label: 'Número', hasOptions: false },
   { value: 'ACCEPT', label: 'Declaração (caixa "Li e aceito")', hasOptions: false },
+  { value: 'IMAGES', label: 'Imagens (a pessoa envia fotos)', hasOptions: false },
 ];
+
+/** Pergunta do tipo Imagens: limite de fotos por resposta. */
+export const MAX_IMAGES = 5;
+
+/** Pasta do Storage onde ficam as fotos enviadas nas inscrições. */
+export const REGISTRATION_IMAGES_PATH = '/storage/v1/object/public/images/inscricoes/';
+
+/** A URL é de uma foto enviada pelo nosso upload de inscrição (e não um link qualquer)? */
+export function isRegistrationImageUrl(url: string): boolean {
+  if (typeof url !== 'string' || url.length > 500 || !url.startsWith('https://')) return false;
+  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+  if (base && !url.startsWith(`${base}${REGISTRATION_IMAGES_PATH}`)) return false;
+  return url.includes(REGISTRATION_IMAGES_PATH) && /^[\w\-./:]+$/.test(url);
+}
 
 export const FIELD_TYPE_VALUES = FIELD_TYPES.map((t) => t.value) as [FormFieldType, ...FormFieldType[]];
 
@@ -105,6 +120,15 @@ export function validateAnswers(
         if (value !== true) return { ok: false, error: `Marque: "${field.label}"` };
         answers[field.id] = true;
         break;
+      case 'IMAGES': {
+        if (!Array.isArray(value) || value.some((v) => typeof v !== 'string' || !isRegistrationImageUrl(v))) {
+          return { ok: false, error: `Envie as fotos de "${field.label}" pelo botão do formulário` };
+        }
+        const urls = Array.from(new Set(value as string[]));
+        if (urls.length > MAX_IMAGES) return { ok: false, error: `"${field.label}": no máximo ${MAX_IMAGES} fotos` };
+        answers[field.id] = urls;
+        break;
+      }
     }
   }
 

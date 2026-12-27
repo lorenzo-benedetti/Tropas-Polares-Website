@@ -1,7 +1,12 @@
 import Link from 'next/link';
 import { Instagram, Facebook, MessageCircle, MapPin, Clock, Mail } from 'lucide-react';
 import { Container } from '@/components/ui';
-import { SITE_CONFIG, NAV_LINKS } from '@/lib/constants';
+import { SITE_CONFIG, NAV_LINKS, scheduleText } from '@/lib/constants';
+
+/** Links do rodapé: menus sem página própria ("Comunidade", href="#") viram os seus sublinks. */
+const footerLinks = NAV_LINKS.flatMap((link) =>
+  link.href === '#' ? (link.children ?? []).map(({ label, href }) => ({ label, href })) : [{ label: link.label, href: link.href }],
+);
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
@@ -46,7 +51,7 @@ export function Footer() {
               Navegação
             </h4>
             <ul className="mt-4 space-y-2">
-              {NAV_LINKS.map((link) => (
+              {footerLinks.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
@@ -75,7 +80,7 @@ export function Footer() {
               </li>
               <li className="flex items-center gap-2 text-sm text-polar-400">
                 <Clock size={16} className="shrink-0 text-cyan-500" />
-                <span>{SITE_CONFIG.schedule.day} a partir das {SITE_CONFIG.schedule.time}</span>
+                <Link href="/eventos" className="transition-colors hover:text-cyan-400">{scheduleText()}</Link>
               </li>
               <li className="flex items-center gap-2 text-sm text-polar-400">
                 <Mail size={16} className="shrink-0 text-cyan-500" />

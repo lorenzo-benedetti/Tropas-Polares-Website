@@ -1,11 +1,12 @@
 import type { CreateEventInput } from '@/lib/validators/event';
+import { parseCalendarDate } from '@/lib/utils';
 
 /** Campos do evento gravados no banco a partir do formulário. */
 export function eventDataFromInput(data: Partial<CreateEventInput>) {
   return {
     ...(data.title !== undefined && { title: data.title }),
     ...(data.description !== undefined && { description: data.description }),
-    ...(data.date !== undefined && { date: new Date(data.date) }),
+    ...(data.date !== undefined && { date: parseCalendarDate(data.date) }),
     ...(data.time !== undefined && { time: data.time }),
     ...(data.location !== undefined && { location: data.location }),
     ...(data.responsibleName !== undefined && { responsibleName: data.responsibleName }),

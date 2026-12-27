@@ -616,6 +616,7 @@ enum FormFieldType {
   LONG_TEXT   // texto livre grande
   NUMBER
   ACCEPT      // declaração obrigatória (ex.: aceito o regulamento)
+  IMAGES      // envio de fotos (até 5), ex.: miniaturas do Parade
 }
 
 // Tropas Parade: inscrições das 3 modalidades

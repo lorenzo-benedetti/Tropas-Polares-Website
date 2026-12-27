@@ -34,7 +34,7 @@ interface ApiData {
     isPaid: boolean;
     waitlistEnabled: boolean;
     tracks: { id: string; title: string; capacity: number | null }[];
-    formFields: { id: string; label: string }[];
+    formFields: { id: string; label: string; type?: string }[];
   };
   counts: Record<Status, number>;
   emailConfigured: boolean;
@@ -320,12 +320,35 @@ export function EventRegistrations({ eventId }: { eventId: string }) {
                     {reg.validationCode && (
                       <p><span className="text-polar-500">Código:</span> <span className="font-mono text-cyan-300">{reg.validationCode}</span></p>
                     )}
-                    {event.formFields.map((f) => (
-                      <p key={f.id}>
-                        <span className="text-polar-500">{f.label}:</span>{' '}
-                        <span className="text-polar-200">{answerText(reg.answers?.[f.id])}</span>
-                      </p>
-                    ))}
+                    {event.formFields.map((f) => {
+                      const value = reg.answers?.[f.id];
+                      if (f.type === 'IMAGES') {
+                        const urls = Array.isArray(value) ? (value as string[]) : [];
+                        return (
+                          <div key={f.id}>
+                            <span className="text-polar-500">{f.label}:</span>{' '}
+                            {urls.length === 0 ? (
+                              <span className="text-polar-200">-</span>
+                            ) : (
+                              <div className="mt-1 flex flex-wrap gap-2">
+                                {urls.map((url, i) => (
+                                  <a key={url} href={url} target="_blank" rel="noopener noreferrer" title={`Abrir foto ${i + 1}`} className="block overflow-hidden rounded-md border border-navy-700 hover:border-cyan-500">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src={url} alt={`Foto ${i + 1}`} className="h-20 w-20 object-cover" loading="lazy" />
+                                  </a>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+                      return (
+                        <p key={f.id}>
+                          <span className="text-polar-500">{f.label}:</span>{' '}
+                          <span className="text-polar-200">{answerText(value)}</span>
+                        </p>
+                      );
+                    })}
                     {reg.removedReason && (
                       <p className="text-red-300">
                         {reg.status === 'REJECTED' ? 'Recusado' : 'Retirado'} por {reg.removedBy} em {reg.removedAt ? fmt(reg.removedAt) : '-'}: {reg.removedReason}

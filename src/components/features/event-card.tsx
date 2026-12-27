@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { Calendar, MapPin, Users } from 'lucide-react';
+import { Calendar, MapPin, Repeat, Users } from 'lucide-react';
 import { Badge } from '@/components/ui';
-import { formatDate } from '@/lib/utils';
+import { displayTimeZone, formatDate } from '@/lib/utils';
 
 interface EventCardProps {
   event: {
@@ -18,16 +18,21 @@ interface EventCardProps {
     _count: { registrations: number };
   };
   isPast?: boolean;
+  /** Evento recorrente: "Toda quinta" */
+  recurrenceLabel?: string | null;
+  /** Outras datas da mesma série que não aparecem na lista */
+  moreDates?: number;
 }
 
-export function EventCard({ event, isPast = false }: EventCardProps) {
+export function EventCard({ event, isPast = false, recurrenceLabel, moreDates = 0 }: EventCardProps) {
   const spotsLeft = event.maxParticipants
     ? event.maxParticipants - event._count.registrations
     : null;
 
   const eventDate = new Date(event.date);
-  const day = eventDate.getDate().toString().padStart(2, '0');
-  const month = eventDate.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+  const timeZone = displayTimeZone(eventDate);
+  const day = eventDate.toLocaleDateString('pt-BR', { day: '2-digit', timeZone });
+  const month = eventDate.toLocaleDateString('pt-BR', { month: 'short', timeZone }).replace('.', '');
 
   return (
     <Link href={`/eventos/${event.slug}`} className="group block">
@@ -72,8 +77,17 @@ export function EventCard({ event, isPast = false }: EventCardProps) {
           <div className="mt-3 space-y-1.5">
             <div className="flex items-center gap-2 text-sm text-polar-400">
               <Calendar size={14} className="text-cyan-500" />
-              <span>{formatDate(event.date)} às {event.time}</span>
+              <span>{isPast || !recurrenceLabel ? '' : 'Próxima: '}{formatDate(event.date)} às {event.time}</span>
             </div>
+            {recurrenceLabel && (
+              <div className="flex items-center gap-2 text-sm text-cyan-300">
+                <Repeat size={14} className="text-cyan-500" />
+                <span>
+                  {recurrenceLabel}
+                  {!isPast && moreDates > 0 && <span className="text-polar-500"> · +{moreDates} data{moreDates > 1 ? 's' : ''}</span>}
+                </span>
+              </div>
+            )}
             <div className="flex items-center gap-2 text-sm text-polar-400">
               <MapPin size={14} className="text-cyan-500" />
               <span className="line-clamp-1">{event.location}</span>

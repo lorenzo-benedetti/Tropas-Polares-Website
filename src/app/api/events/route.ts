@@ -4,7 +4,7 @@ import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { createEventSchema } from '@/lib/validators/event';
 import { eventDataFromInput } from '@/lib/event-data';
-import { slugify } from '@/lib/utils';
+import { parseCalendarDate, slugify } from '@/lib/utils';
 import { adminActor, logAudit } from '@/lib/audit';
 import { ACTIVE_STATUSES } from '@/lib/event-registration';
 
@@ -102,7 +102,8 @@ export async function POST(request: NextRequest) {
         },
       });
 
-    const event = await create({ slug, date: new Date(data.date), featured: data.featured });
+    const firstDate = parseCalendarDate(data.date);
+    const event = await create({ slug, date: firstDate, featured: data.featured });
     await logAudit({
       actor,
       action: 'EVENT_CREATE',
@@ -114,10 +115,15 @@ export async function POST(request: NextRequest) {
 
     // Recorrente: cria mais 7 ocorrências (8 no total)
     if (data.recurrence) {
-      const interval = data.recurrence === 'WEEKLY' ? 7 : data.recurrence === 'BIWEEKLY' ? 14 : 30;
+      // Contas em UTC (meio-dia): o dia da semana não muda com o fuso do servidor
+      const interval = data.recurrence === 'WEEKLY' ? 7 : 14;
       for (let i = 1; i <= 7; i++) {
-        const nextDate = new Date(data.date);
-        nextDate.setDate(nextDate.getDate() + interval * i);
+        const nextDate = new Date(firstDate);
+        if (data.recurrence === 'MONTHLY') {
+          nextDate.setUTCMonth(nextDate.getUTCMonth() + i);
+          // Dia 29-31 em mês curto: fica no último dia do mês (e não pula para o seguinte)
+          if (nextDate.getUTCDate() !== firstDate.getUTCDate()) nextDate.setUTCDate(0);
+        } else nextDate.setUTCDate(nextDate.getUTCDate() + interval * i);
         try {
           const occ = await create({ slug: `${slug}-${i + 1}`, date: nextDate, featured: false, highlightOnHome: false });
           await logAudit({
