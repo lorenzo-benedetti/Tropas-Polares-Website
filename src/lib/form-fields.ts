@@ -23,7 +23,8 @@ export interface FieldDef {
   type: FormFieldType;
   options: string[];
   required: boolean;
-  trackId: string | null;
+  /** Modalidades em que a pergunta aparece. Vazio = todas. */
+  trackIds: string[];
 }
 
 export type AnswerValue = string | string[] | boolean;
@@ -31,9 +32,14 @@ export type AnswerValue = string | string[] | boolean;
 const MAX_SHORT = 200;
 const MAX_LONG = 3000;
 
-/** Campos que valem para uma modalidade (gerais + específicos dela). */
-export function fieldsForTrack<T extends { trackId: string | null }>(fields: T[], trackId: string): T[] {
-  return fields.filter((f) => f.trackId === null || f.trackId === trackId);
+/** A pergunta aparece nesta modalidade? (lista vazia = todas) */
+export function fieldAppliesTo(field: { trackIds: string[] }, trackId: string): boolean {
+  return field.trackIds.length === 0 || field.trackIds.includes(trackId);
+}
+
+/** Perguntas que valem para uma modalidade. */
+export function fieldsForTrack<T extends { trackIds: string[] }>(fields: T[], trackId: string): T[] {
+  return fields.filter((f) => fieldAppliesTo(f, trackId));
 }
 
 /**

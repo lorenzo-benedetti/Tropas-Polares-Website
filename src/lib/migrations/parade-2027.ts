@@ -41,6 +41,8 @@ const TRACKS: {
   membersOnly: boolean;
   generateCode: boolean;
   opensAt?: Date;
+  feeAmount?: number;
+  feeNote?: string;
   fields: FieldSpec[];
 }[] = [
   {
@@ -92,6 +94,8 @@ const TRACKS: {
     membersOnly: false,
     generateCode: true,
     opensAt: new Date('2027-02-01T03:00:00.000Z'), // 01/02/2027 00:00 (Brasília)
+    feeAmount: 50,
+    feeNote: 'Só para não associados, válida para as duas categorias (Art. 37). Associados não pagam.',
     fields: [
       { key: 'cidade', label: 'Cidade', type: 'SHORT_TEXT', required: true },
       { key: 'portfolio', label: 'Instagram ou portfólio', type: 'SHORT_TEXT', required: false },
@@ -145,10 +149,10 @@ export async function migrateParade2027(actor: AuditActor): Promise<{ eventId: s
         published: true,
         featured: true,
         highlightOnHome: true,
-        isPaid: true,
-        price: 50,
-        feeNote:
-          'Só no Parade Aberto: R$ 50,00 para não associados, válida para as duas categorias (Art. 37). Associados não pagam. O pagamento não é feito pelo site.',
+        // Taxa só no Parade Aberto (definida na modalidade)
+        isPaid: false,
+        price: 0,
+        feeNote: null,
         registrationEnabled: true,
         registrationOpensAt: new Date('2026-12-15T03:00:00.000Z'), // 15/12/2026 00:00 (Brasília)
         registrationClosesAt: new Date('2027-05-30T02:59:59.000Z'), // 29/05/2027 23:59 (Brasília)
@@ -173,6 +177,8 @@ export async function migrateParade2027(actor: AuditActor): Promise<{ eventId: s
           membersOnly: spec.membersOnly,
           generateCode: spec.generateCode,
           registrationOpensAt: spec.opensAt ?? null,
+          feeAmount: spec.feeAmount ?? null,
+          feeNote: spec.feeNote ?? null,
           sortOrder: i,
         },
       });
@@ -182,7 +188,7 @@ export async function migrateParade2027(actor: AuditActor): Promise<{ eventId: s
         const field = await tx.eventFormField.create({
           data: {
             eventId: event.id,
-            trackId: track.id,
+            trackIds: [track.id],
             label: f.label,
             type: f.type,
             options: f.options ?? [],

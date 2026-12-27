@@ -19,6 +19,9 @@ interface Track {
   generateCode: boolean;
   opensAt: string; // datetime-local (Brasília), vazio = segue o evento
   closesAt: string;
+  hasFee: boolean; // taxa só desta modalidade
+  feeAmount: string;
+  feeNote: string;
   registrations: number;
 }
 
@@ -29,7 +32,7 @@ interface Field {
   optionsText: string; // uma opção por linha
   required: boolean;
   helpText: string;
-  trackId: string; // '' = todas
+  trackIds: string[]; // vazio = todas as modalidades
 }
 
 const tempId = () => `new-${Math.random().toString(36).slice(2, 10)}`;
@@ -44,6 +47,14 @@ function move<T>(list: T[], index: number, delta: number): T[] {
 }
 
 const checkbox = 'h-4 w-4 rounded border-navy-700 bg-navy-900 accent-cyan-500';
+
+/** "60", "60,00", "1.200,50" ou "60.5" -> número */
+function parseMoney(text: string): number {
+  const t = text.trim();
+  const normalized = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
+  const n = parseFloat(normalized);
+  return isNaN(n) || n < 0 ? 0 : n;
+}
 
 export function EventFormBuilder({ eventId }: { eventId: string }) {
   const [tracks, setTracks] = useState<Track[] | null>(null);
@@ -62,30 +73,35 @@ export function EventFormBuilder({ eventId }: { eventId: string }) {
     setTracks(
       (
         data.tracks as Array<
-          Omit<Track, 'capacity' | 'description' | 'opensAt' | 'closesAt'> & {
+          Omit<Track, 'capacity' | 'description' | 'opensAt' | 'closesAt' | 'hasFee' | 'feeAmount' | 'feeNote'> & {
             capacity: number | null;
             description: string | null;
             registrationOpensAt: string | null;
             registrationClosesAt: string | null;
+            feeAmount: number | null;
+            feeNote: string | null;
           }
         >
-      ).map(({ registrationOpensAt, registrationClosesAt, ...t }) => ({
+      ).map(({ registrationOpensAt, registrationClosesAt, feeAmount, feeNote, ...t }) => ({
         ...t,
         description: t.description ?? '',
         capacity: t.capacity ? String(t.capacity) : '',
         opensAt: toLocalInput(registrationOpensAt),
         closesAt: toLocalInput(registrationClosesAt),
+        hasFee: feeAmount !== null,
+        feeAmount: feeAmount !== null ? String(feeAmount).replace('.', ',') : '',
+        feeNote: feeNote ?? '',
       })),
     );
     setFields(
-      (data.fields as Array<{ id: string; label: string; type: FieldType; options: string[]; required: boolean; helpText: string | null; trackId: string | null }>).map((f) => ({
+      (data.fields as Array<{ id: string; label: string; type: FieldType; options: string[]; required: boolean; helpText: string | null; trackIds: string[] }>).map((f) => ({
         id: f.id,
         label: f.label,
         type: f.type,
         optionsText: f.options.join('\n'),
         required: f.required,
         helpText: f.helpText ?? '',
-        trackId: f.trackId ?? '',
+        trackIds: f.trackIds,
       })),
     );
     setDirty(false);
@@ -120,7 +136,7 @@ export function EventFormBuilder({ eventId }: { eventId: string }) {
   const addTrack = () => {
     setTracks((list) => [
       ...list!,
-      { id: tempId(), title: '', description: '', membersOnly: false, capacity: '', requiresApproval: false, generateCode: false, opensAt: '', closesAt: '', registrations: 0 },
+      { id: tempId(), title: '', description: '', membersOnly: false, capacity: '', requiresApproval: false, generateCode: false, opensAt: '', closesAt: '', hasFee: false, feeAmount: '', feeNote: '', registrations: 0 },
     ]);
     setDirty(true);
   };
@@ -129,14 +145,19 @@ export function EventFormBuilder({ eventId }: { eventId: string }) {
     if (track.registrations > 0) return alert('Esta modalidade tem inscrições e não pode ser apagada.');
     if (!confirm(`Apagar a modalidade "${track.title || 'sem nome'}"? As perguntas exclusivas dela também serão apagadas.`)) return;
     setTracks((list) => list!.filter((t) => t.id !== track.id));
-    setFields((list) => list.filter((f) => f.trackId !== track.id));
+    // Perguntas só desta modalidade são apagadas; nas demais, ela sai da lista
+    setFields((list) =>
+      list
+        .filter((f) => !(f.trackIds.length > 0 && f.trackIds.every((id) => id === track.id)))
+        .map((f) => ({ ...f, trackIds: f.trackIds.filter((id) => id !== track.id) })),
+    );
     setDirty(true);
   };
 
   const addField = (type: FieldType) => {
     setFields((list) => [
       ...list,
-      { id: tempId(), label: '', type, optionsText: '', required: type === 'ACCEPT', helpText: '', trackId: '' },
+      { id: tempId(), label: '', type, optionsText: '', required: type === 'ACCEPT', helpText: '', trackIds: [] },
     ]);
     setDirty(true);
   };
@@ -156,6 +177,8 @@ export function EventFormBuilder({ eventId }: { eventId: string }) {
           generateCode: t.generateCode,
           registrationOpensAt: fromLocalInput(t.opensAt),
           registrationClosesAt: fromLocalInput(t.closesAt),
+          feeAmount: t.hasFee ? parseMoney(t.feeAmount) : null,
+          feeNote: t.hasFee ? t.feeNote || null : null,
         })),
         fields: fields.map((f) => ({
           id: f.id,
@@ -166,7 +189,7 @@ export function EventFormBuilder({ eventId }: { eventId: string }) {
             : [],
           required: f.required,
           helpText: f.helpText || null,
-          trackId: f.trackId || null,
+          trackIds: f.trackIds,
         })),
       };
       const res = await fetch(`/api/admin/events/${eventId}/form`, {
@@ -228,6 +251,23 @@ export function EventFormBuilder({ eventId }: { eventId: string }) {
                   <div className="md:col-span-3">
                     <Textarea id={`track-desc-${t.id}`} label="Descrição (aparece no card da modalidade)" value={t.description} onChange={(e) => updateTrack(t.id, { description: e.target.value })} className="min-h-[70px]" />
                   </div>
+                  <div className="rounded-lg border border-navy-800 bg-navy-950/40 p-3 md:col-span-3">
+                    <label className="flex items-center gap-2 text-sm text-polar-200">
+                      <input type="checkbox" className={checkbox} checked={t.hasFee} onChange={(e) => updateTrack(t.id, { hasFee: e.target.checked })} />
+                      Taxa só desta modalidade
+                    </label>
+                    {t.hasFee && (
+                      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <Input id={`track-fee-${t.id}`} label="Valor (R$)" inputMode="decimal" placeholder="60,00" value={t.feeAmount} onChange={(e) => updateTrack(t.id, { feeAmount: e.target.value })} />
+                        <div className="sm:col-span-2">
+                          <Input id={`track-fee-note-${t.id}`} label="Como pagar" placeholder="Ex.: No dia do evento" value={t.feeNote} onChange={(e) => updateTrack(t.id, { feeNote: e.target.value })} />
+                        </div>
+                      </div>
+                    )}
+                    <p className="mt-2 text-xs text-polar-500">
+                      Substitui a taxa geral do evento nesta modalidade. O site não cobra: a diretoria marca &quot;Taxa paga&quot; na lista de inscritos.
+                    </p>
+                  </div>
                   <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-polar-200 md:col-span-3">
                     <label className="flex items-center gap-2"><input type="checkbox" className={checkbox} checked={t.membersOnly} onChange={(e) => updateTrack(t.id, { membersOnly: e.target.checked })} />Só membros</label>
                     <label className="flex items-center gap-2"><input type="checkbox" className={checkbox} checked={t.requiresApproval} onChange={(e) => updateTrack(t.id, { requiresApproval: e.target.checked })} />Precisa de confirmação do admin</label>
@@ -275,18 +315,51 @@ export function EventFormBuilder({ eventId }: { eventId: string }) {
                       <Textarea id={`field-opts-${f.id}`} label="Opções (uma por linha) *" value={f.optionsText} onChange={(e) => updateField(f.id, { optionsText: e.target.value })} placeholder={'Opção A\nOpção B'} className="min-h-[90px]" />
                     </div>
                   )}
-                  <div className="md:col-span-2">
+                  <div className="md:col-span-3">
                     <Input id={`field-help-${f.id}`} label="Texto de ajuda (opcional)" value={f.helpText} onChange={(e) => updateField(f.id, { helpText: e.target.value })} />
                   </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-polar-200" htmlFor={`field-track-${f.id}`}>Vale para</label>
-                    <select id={`field-track-${f.id}`} value={f.trackId} onChange={(e) => updateField(f.id, { trackId: e.target.value })} className="w-full rounded-lg border border-navy-700 bg-navy-900 px-3 py-2.5 text-sm text-white focus:border-cyan-500 focus:outline-none">
-                      <option value="">Todas as modalidades</option>
-                      {tracks.map((t) => (
-                        <option key={t.id} value={t.id}>{t.title || '(sem nome)'}</option>
-                      ))}
-                    </select>
-                  </div>
+                  {tracks.length > 1 && (
+                    <fieldset className="md:col-span-3">
+                      <legend className="mb-1.5 text-sm font-medium text-polar-200">Vale para</legend>
+                      <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-lg border border-navy-800 bg-navy-950/40 px-3 py-2.5 text-sm text-polar-200">
+                        <label className="flex items-center gap-2 font-medium">
+                          <input
+                            type="checkbox"
+                            className={checkbox}
+                            checked={f.trackIds.length === 0}
+                            onChange={(e) => updateField(f.id, { trackIds: e.target.checked ? [] : [tracks[0]!.id] })}
+                          />
+                          Todas as modalidades
+                        </label>
+                        {tracks.map((t) => {
+                          const on = f.trackIds.length === 0 || f.trackIds.includes(t.id);
+                          return (
+                            <label key={t.id} className={cn('flex items-center gap-2', f.trackIds.length === 0 && 'opacity-60')}>
+                              <input
+                                type="checkbox"
+                                className={checkbox}
+                                checked={on}
+                                onChange={(e) => {
+                                  const current = f.trackIds.length === 0 ? tracks.map((x) => x.id) : f.trackIds;
+                                  let next = e.target.checked ? [...current, t.id] : current.filter((id) => id !== t.id);
+                                  if (next.length === 0) {
+                                    alert('A pergunta precisa valer para pelo menos uma modalidade.');
+                                    return;
+                                  }
+                                  if (next.length === tracks.length) next = []; // todas marcadas = "Todas"
+                                  updateField(f.id, { trackIds: next });
+                                }}
+                              />
+                              {t.title || '(sem nome)'}
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-1 text-xs text-polar-500">
+                        Quem se inscreve numa modalidade desmarcada não vê esta pergunta.
+                      </p>
+                    </fieldset>
+                  )}
                   <div className="flex items-center justify-between md:col-span-3">
                     <label className={cn('flex items-center gap-2 text-sm text-polar-200', f.type === 'ACCEPT' && 'opacity-50')}>
                       <input type="checkbox" className={checkbox} checked={f.type === 'ACCEPT' ? true : f.required} disabled={f.type === 'ACCEPT'} onChange={(e) => updateField(f.id, { required: e.target.checked })} />
