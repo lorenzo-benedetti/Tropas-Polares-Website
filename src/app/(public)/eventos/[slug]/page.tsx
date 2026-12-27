@@ -1,12 +1,16 @@
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { Container, Badge } from '@/components/ui';
-import { Calendar, MapPin, Users, Clock } from 'lucide-react';
+import { Calendar, MapPin, Users, Clock, UserRound } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import { EventRsvpForm } from '@/components/features/event-rsvp-form';
 import { ShareButton } from '@/components/features/share-button';
 import { EventGoogleSidebarCta, EventGoogleEmbedSection } from '@/components/features/event-google-registration';
 import type { Metadata } from 'next';
+import { googleAuthConfigured } from '@/lib/auth';
+import { ACTIVE_STATUSES, registrationWindow } from '@/lib/event-registration';
+
+export const dynamic = 'force-dynamic';
 
 interface PageProps {
   params: { slug: string };
@@ -16,11 +20,28 @@ async function getEvent(slug: string) {
   try {
     const event = await prisma.event.findFirst({
       where: { slug, published: true },
-      include: { _count: { select: { registrations: true } } },
+      include: { _count: { select: { registrations: { where: { status: { in: ACTIVE_STATUSES } } } } } },
     });
     return event;
   } catch {
     return null;
+  }
+}
+
+/** Nomes dos inscritos, só quando o admin deixou a lista pública. */
+async function getPublicParticipants(eventId: string) {
+  try {
+    const regs = await prisma.eventRegistration.findMany({
+      where: { eventId, status: { in: [...ACTIVE_STATUSES, 'WAITLIST'] } },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, name: true, status: true },
+    });
+    return {
+      active: regs.filter((r) => r.status !== 'WAITLIST'),
+      waitlist: regs.filter((r) => r.status === 'WAITLIST'),
+    };
+  } catch {
+    return { active: [], waitlist: [] };
   }
 }
 
@@ -52,6 +73,11 @@ export default async function EventoDetailPage({ params }: PageProps) {
     ? event.maxParticipants - event._count.registrations
     : null;
   const isFull = spotsLeft !== null && spotsLeft <= 0;
+  const windowState = registrationWindow(event);
+  const participants = event.showParticipants ? await getPublicParticipants(event.id) : null;
+  const opensAtLabel = event.registrationOpensAt
+    ? event.registrationOpensAt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'long', timeStyle: 'short' })
+    : null;
 
   return (
     <section className="py-8">
@@ -77,11 +103,16 @@ export default async function EventoDetailPage({ params }: PageProps) {
             <div className="mb-3 flex flex-wrap gap-2">
               {isPast ? (
                 <Badge variant="default" size="md">Evento encerrado</Badge>
-              ) : isFull ? (
-                <Badge variant="error" size="md">Lotado</Badge>
+              ) : windowState === 'upcoming' ? (
+                <Badge variant="warning" size="md">Inscrições em breve</Badge>
+              ) : windowState === 'closed' ? (
+                <Badge variant="default" size="md">Inscrições encerradas</Badge>
+              ) : windowState === 'disabled' ? null : isFull ? (
+                <Badge variant="error" size="md">{event.waitlistEnabled ? 'Lotado · lista de espera' : 'Lotado'}</Badge>
               ) : (
                 <Badge variant="success" size="md">Inscrições abertas</Badge>
               )}
+              {event.membersOnly && <Badge variant="info" size="md">Só membros</Badge>}
               {event.googleFormUrl && !isPast && (
                 <Badge variant="info" size="md">Inscrição via Google</Badge>
               )}
@@ -115,9 +146,16 @@ export default async function EventoDetailPage({ params }: PageProps) {
                 value={
                   event.maxParticipants
                     ? `${event._count.registrations}/${event.maxParticipants}`
-                    : `${event._count.registrations} confirmados`
+                    : `${event._count.registrations} (vagas ilimitadas)`
                 }
               />
+              {event.responsibleName && (
+                <InfoItem
+                  icon={<UserRound size={18} className="text-cyan-400" />}
+                  label="Responsável"
+                  value={event.responsibleName}
+                />
+              )}
             </div>
 
             {/* Description */}
@@ -131,6 +169,37 @@ export default async function EventoDetailPage({ params }: PageProps) {
             {/* Google Registration (Embed for forms, Card for docs) */}
             {event.googleFormUrl && !isPast && (
               <EventGoogleEmbedSection url={event.googleFormUrl} eventTitle={event.title} />
+            )}
+
+            {/* Lista pública de inscritos (opção do admin) */}
+            {participants && (
+              <div className="mt-8">
+                <h2 className="mb-3 text-lg font-semibold text-white">
+                  Inscritos <span className="text-sm font-normal text-polar-500">({participants.active.length})</span>
+                </h2>
+                {participants.active.length === 0 ? (
+                  <p className="text-sm text-polar-500">Ainda não há inscritos.</p>
+                ) : (
+                  <ol className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                    {participants.active.map((p, i) => (
+                      <li key={p.id} className="rounded-lg border border-navy-800 bg-navy-900/40 px-3 py-2 text-sm text-polar-200">
+                        <span className="mr-2 text-xs text-polar-600">{i + 1}.</span>
+                        {p.name}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                {participants.waitlist.length > 0 && (
+                  <>
+                    <h3 className="mb-2 mt-5 text-sm font-semibold text-polar-300">Lista de espera ({participants.waitlist.length})</h3>
+                    <ol className="space-y-1 text-sm text-polar-400">
+                      {participants.waitlist.map((p, i) => (
+                        <li key={p.id}>{i + 1}. {p.name}</li>
+                      ))}
+                    </ol>
+                  </>
+                )}
+              </div>
             )}
 
             {/* Share */}
@@ -154,7 +223,18 @@ export default async function EventoDetailPage({ params }: PageProps) {
               ) : event.googleFormUrl ? (
                 <EventGoogleSidebarCta url={event.googleFormUrl} isPast={isPast} />
               ) : (
-                <EventRsvpForm eventId={event.id} isFull={isFull} isPaid={event.isPaid} price={event.price} />
+                <EventRsvpForm
+                  eventSlug={event.slug}
+                  windowState={windowState}
+                  opensAtLabel={opensAtLabel}
+                  isFull={isFull}
+                  waitlistEnabled={event.waitlistEnabled}
+                  membersOnly={event.membersOnly}
+                  isPaid={event.isPaid}
+                  price={event.price}
+                  feeNote={event.feeNote}
+                  googleEnabled={googleAuthConfigured}
+                />
               )}
             </div>
           </div>

@@ -21,6 +21,22 @@ interface EventFormData {
   featured: boolean;
   recurrence: string;
   recurrenceDay: string;
+  responsibleName: string;
+  membersOnly: boolean;
+  feeNote: string;
+  registrationEnabled: boolean;
+  registrationOpensAt: string; // datetime-local
+  registrationClosesAt: string; // datetime-local
+  waitlistEnabled: boolean;
+  showParticipants: boolean;
+}
+
+/** ISO (UTC) -> valor de <input type="datetime-local"> no fuso do navegador */
+export function toLocalInput(iso: string | Date | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 interface EventFormProps {
@@ -49,6 +65,14 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
     featured: initialData?.featured ?? false,
     recurrence: initialData?.recurrence || '',
     recurrenceDay: initialData?.recurrenceDay || '',
+    responsibleName: initialData?.responsibleName || '',
+    membersOnly: initialData?.membersOnly ?? false,
+    feeNote: initialData?.feeNote || '',
+    registrationEnabled: initialData?.registrationEnabled ?? true,
+    registrationOpensAt: initialData?.registrationOpensAt || '',
+    registrationClosesAt: initialData?.registrationClosesAt || '',
+    waitlistEnabled: initialData?.waitlistEnabled ?? true,
+    showParticipants: initialData?.showParticipants ?? false,
   });
 
   const handleChange = (
@@ -143,6 +167,14 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
         featured: form.featured,
         recurrence: form.recurrence || null,
         recurrenceDay: form.recurrenceDay || null,
+        responsibleName: form.responsibleName,
+        membersOnly: form.membersOnly,
+        feeNote: form.isPaid ? form.feeNote || null : null,
+        registrationEnabled: form.registrationEnabled,
+        registrationOpensAt: form.registrationOpensAt ? new Date(form.registrationOpensAt).toISOString() : null,
+        registrationClosesAt: form.registrationClosesAt ? new Date(form.registrationClosesAt).toISOString() : null,
+        waitlistEnabled: form.waitlistEnabled,
+        showParticipants: form.showParticipants,
       };
 
       const url = isEditing
@@ -156,12 +188,13 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
         body: JSON.stringify(payload),
       });
 
+      const saved = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Erro ao salvar evento');
+        throw new Error(saved.error || 'Erro ao salvar evento');
       }
 
-      router.push('/admin/eventos');
+      // Volta para a página do evento (inscritos), ou abre o evento recém-criado
+      router.push(saved?.id ? `/admin/eventos/${saved.id}` : '/admin/eventos');
       router.refresh();
     } catch (err: any) {
       setError(err.message || 'Erro ao salvar evento');
@@ -187,6 +220,16 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
             label="Título do Evento *"
             placeholder="Ex: Encontro de Sábado - Pintura"
             value={form.title}
+            onChange={handleChange}
+            required
+          />
+
+          <Input
+            id="responsibleName"
+            name="responsibleName"
+            label="Nome do responsável *"
+            placeholder="Quem organiza e responde pelo evento"
+            value={form.responsibleName}
             onChange={handleChange}
             required
           />
@@ -326,11 +369,38 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
             id="maxParticipants"
             name="maxParticipants"
             type="number"
-            label="Máximo de Participantes"
-            placeholder="Deixe vazio para ilimitado"
+            label="Número de inscrições (vagas)"
+            placeholder="Vazio = ilimitado"
+            min={1}
+            helperText={form.maxParticipants ? undefined : 'Inscrições ilimitadas'}
             value={form.maxParticipants}
             onChange={handleChange}
           />
+
+          {/* Inscrições pelo site */}
+          <div className="space-y-3 rounded-lg border border-navy-800 bg-navy-900/30 p-4">
+            <p className="text-sm font-semibold text-white">Inscrições pelo site</p>
+            <label className="flex cursor-pointer items-center gap-3">
+              <input type="checkbox" name="registrationEnabled" checked={form.registrationEnabled} onChange={handleChange} className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500" />
+              <span className="text-sm text-polar-200">Receber inscrições (login Google)</span>
+            </label>
+            {form.registrationEnabled && (
+              <>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Input id="registrationOpensAt" name="registrationOpensAt" type="datetime-local" label="Abrem em" value={form.registrationOpensAt} onChange={handleChange} helperText="Vazio = já abertas" />
+                  <Input id="registrationClosesAt" name="registrationClosesAt" type="datetime-local" label="Encerram em" value={form.registrationClosesAt} onChange={handleChange} helperText="Vazio = fim do dia do evento" />
+                </div>
+                <label className="flex cursor-pointer items-center gap-3">
+                  <input type="checkbox" name="waitlistEnabled" checked={form.waitlistEnabled} onChange={handleChange} className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500" />
+                  <span className="text-sm text-polar-200">Lista de espera quando lotar</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-3">
+                  <input type="checkbox" name="showParticipants" checked={form.showParticipants} onChange={handleChange} className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500" />
+                  <span className="text-sm text-polar-200">Mostrar a lista de inscritos no site (só nomes)</span>
+                </label>
+              </>
+            )}
+          </div>
 
           {/* Google Forms / Docs Integration */}
           <div className="rounded-xl border border-cyan-500/30 bg-cyan-950/20 p-5 space-y-3">
@@ -385,7 +455,7 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
                 className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500 focus:ring-cyan-500"
               />
               <span className="text-sm text-polar-200">
-                Evento pago
+                Evento com taxa
               </span>
             </label>
             {form.isPaid && (
@@ -396,14 +466,23 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
                 placeholder="Valor (ex: 25.00)"
                 value={form.price}
                 onChange={handleChange}
-                helperText="Valor em reais"
+                helperText="Valor em reais. O site não cobra: a diretoria marca quem pagou na lista de inscritos."
+              />
+            )}
+            {form.isPaid && (
+              <Input
+                id="feeNote"
+                name="feeNote"
+                placeholder="Como pagar (ex.: Pix na sede, no dia do evento)"
+                value={form.feeNote}
+                onChange={handleChange}
               />
             )}
             <label className="flex items-center gap-3 cursor-pointer">
               <input
                 type="checkbox"
                 name="membersOnly"
-                checked={(form as any).membersOnly || false}
+                checked={form.membersOnly}
                 onChange={handleChange}
                 className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500 focus:ring-cyan-500"
               />

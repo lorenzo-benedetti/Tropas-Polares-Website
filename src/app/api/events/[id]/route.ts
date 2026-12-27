@@ -3,29 +3,28 @@ import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { updateEventSchema } from '@/lib/validators/event';
 import { slugify } from '@/lib/utils';
+import { adminActor, diffFields, logAudit } from '@/lib/audit';
+import { ACTIVE_STATUSES, promoteFromWaitlist } from '@/lib/event-registration';
+import { eventDataFromInput } from '@/lib/event-data';
+
+const AUDITED_FIELDS = [
+  'title', 'description', 'date', 'time', 'location', 'responsibleName', 'coverImage',
+  'maxParticipants', 'googleFormUrl', 'published', 'featured', 'membersOnly', 'isPaid', 'price',
+  'feeNote', 'recurrence', 'recurrenceDay', 'registrationEnabled', 'registrationOpensAt',
+  'registrationClosesAt', 'waitlistEnabled', 'showParticipants',
+] as const;
 
 /**
  * GET /api/events/[id]
- * Public: get event by id or slug
+ * Público: evento publicado por id ou slug (sem dados de inscritos).
  */
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } },
-) {
+export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const event = await prisma.event.findFirst({
-      where: {
-        OR: [{ id: params.id }, { slug: params.id }],
-      },
-      include: {
-        _count: { select: { registrations: true } },
-      },
+      where: { OR: [{ id: params.id }, { slug: params.id }], published: true },
+      include: { _count: { select: { registrations: { where: { status: { in: ACTIVE_STATUSES } } } } } },
     });
-
-    if (!event) {
-      return apiError('Evento não encontrado', 404);
-    }
-
+    if (!event) return apiError('Evento não encontrado', 404);
     return apiSuccess(event);
   } catch (error) {
     console.error('GET /api/events/[id] error:', error);
@@ -35,59 +34,71 @@ export async function GET(
 
 /**
  * PUT /api/events/[id]
- * Admin only: update event
+ * Admin: atualiza o evento. Grava na auditoria o "antes → depois" de cada campo.
  */
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: { id: string } },
-) {
+export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const auth = await requireAuth();
     if (!auth.authenticated) return auth.response;
 
-    const body = await request.json();
-    const validation = updateEventSchema.safeParse(body);
-
+    const validation = updateEventSchema.safeParse(await request.json());
     if (!validation.success) {
       return apiError(validation.error.errors[0]?.message || 'Dados inválidos', 400);
     }
-
     const data = validation.data;
 
-    // Check if event exists
     const existing = await prisma.event.findUnique({ where: { id: params.id } });
-    if (!existing) {
-      return apiError('Evento não encontrado', 404);
+    if (!existing) return apiError('Evento não encontrado', 404);
+
+    const opens = data.registrationOpensAt !== undefined ? data.registrationOpensAt : existing.registrationOpensAt;
+    const closes = data.registrationClosesAt !== undefined ? data.registrationClosesAt : existing.registrationClosesAt;
+    if (opens && closes && opens > closes) {
+      return apiError('A abertura das inscrições deve ser antes do encerramento', 400);
     }
 
-    // Update slug if title changed
+    const update = eventDataFromInput(data);
+
     let slug = existing.slug;
     if (data.title && data.title !== existing.title) {
-      slug = slugify(data.title);
-      const slugExists = await prisma.event.findFirst({
-        where: { slug, id: { not: params.id } },
-      });
-      if (slugExists) {
-        slug = `${slug}-${Date.now().toString(36)}`;
-      }
+      slug = slugify(data.title) || existing.slug;
+      const taken = await prisma.event.findFirst({ where: { slug, id: { not: params.id } } });
+      if (taken) slug = `${slug}-${Date.now().toString(36)}`;
     }
 
     const event = await prisma.event.update({
       where: { id: params.id },
-      data: {
-        ...(data.title && { title: data.title }),
-        ...(data.title && { slug }),
-        ...(data.description !== undefined && { description: data.description }),
-        ...(data.date && { date: new Date(data.date) }),
-        ...(data.time && { time: data.time }),
-        ...(data.location && { location: data.location }),
-        ...(data.coverImage !== undefined && { coverImage: data.coverImage || null }),
-        ...(data.maxParticipants !== undefined && { maxParticipants: data.maxParticipants || null }),
-        ...(data.googleFormUrl !== undefined && { googleFormUrl: data.googleFormUrl || null }),
-        ...(data.published !== undefined && { published: data.published }),
-        ...(data.featured !== undefined && { featured: data.featured }),
-      },
+      data: { ...update, slug },
     });
+
+    // "Só membros" do evento vale para a modalidade padrão
+    if (data.membersOnly !== undefined && data.membersOnly !== existing.membersOnly) {
+      await prisma.eventTrack.updateMany({
+        where: { eventId: params.id, title: 'Inscrição' },
+        data: { membersOnly: data.membersOnly },
+      });
+    }
+
+    const changes = diffFields(
+      existing as unknown as Record<string, unknown>,
+      update as Record<string, unknown>,
+      [...AUDITED_FIELDS],
+    );
+    if (changes) {
+      await logAudit({
+        actor: adminActor(auth.user),
+        action: 'EVENT_UPDATE',
+        entity: 'Event',
+        entityId: event.id,
+        eventId: event.id,
+        summary: `Evento "${event.title}" alterado: ${Object.keys(changes).join(', ')}`,
+        changes,
+      });
+    }
+
+    // Aumentou o limite de vagas: libera a lista de espera
+    if (data.maxParticipants !== undefined && data.maxParticipants !== existing.maxParticipants) {
+      await promoteFromWaitlist(event.id);
+    }
 
     return apiSuccess(event);
   } catch (error) {
@@ -98,22 +109,30 @@ export async function PUT(
 
 /**
  * DELETE /api/events/[id]
- * Admin only: delete event
+ * Admin: exclui o evento (e inscrições). O registro fica na auditoria,
+ * com a quantidade de inscrições que existiam.
  */
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } },
-) {
+export async function DELETE(_request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const auth = await requireAuth();
     if (!auth.authenticated) return auth.response;
 
-    const existing = await prisma.event.findUnique({ where: { id: params.id } });
-    if (!existing) {
-      return apiError('Evento não encontrado', 404);
-    }
+    const existing = await prisma.event.findUnique({
+      where: { id: params.id },
+      include: { _count: { select: { registrations: true } } },
+    });
+    if (!existing) return apiError('Evento não encontrado', 404);
 
     await prisma.event.delete({ where: { id: params.id } });
+
+    await logAudit({
+      actor: adminActor(auth.user),
+      action: 'EVENT_DELETE',
+      entity: 'Event',
+      entityId: existing.id,
+      eventId: existing.id,
+      summary: `Evento "${existing.title}" (${existing.date.toISOString().slice(0, 10)}) excluído com ${existing._count.registrations} inscrição(ões)`,
+    });
 
     return apiSuccess({ message: 'Evento excluído com sucesso' });
   } catch (error) {

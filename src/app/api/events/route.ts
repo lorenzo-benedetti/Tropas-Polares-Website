@@ -1,46 +1,44 @@
 import { NextRequest } from 'next/server';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { createEventSchema } from '@/lib/validators/event';
+import { eventDataFromInput } from '@/lib/event-data';
 import { slugify } from '@/lib/utils';
+import { adminActor, logAudit } from '@/lib/audit';
+import { ACTIVE_STATUSES } from '@/lib/event-registration';
 
 /**
  * GET /api/events
- * Public: list published events
- * Admin: list all events (with query param ?all=true)
+ * Público: eventos publicados. ?all=true (rascunhos incluídos) exige admin.
  */
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const all = searchParams.get('all') === 'true';
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '12');
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1') || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '12') || 12));
     const filter = searchParams.get('filter'); // upcoming, past
 
-    const skip = (page - 1) * limit;
+    if (all) {
+      const auth = await requireAuth();
+      if (!auth.authenticated) return auth.response;
+    }
+
     const now = new Date();
-
-    // Build where clause
-    const where: any = {};
-
-    if (!all) {
-      where.published = true;
-    }
-
-    if (filter === 'upcoming') {
-      where.date = { gte: now };
-    } else if (filter === 'past') {
-      where.date = { lt: now };
-    }
+    const where: Prisma.EventWhereInput = {};
+    if (!all) where.published = true;
+    if (filter === 'upcoming') where.date = { gte: now };
+    else if (filter === 'past') where.date = { lt: now };
 
     const [events, total] = await Promise.all([
       prisma.event.findMany({
         where,
         orderBy: { date: filter === 'past' ? 'desc' : 'asc' },
-        skip,
+        skip: (page - 1) * limit,
         take: limit,
         include: {
-          _count: { select: { registrations: true } },
+          _count: { select: { registrations: { where: { status: { in: ACTIVE_STATUSES } } } } },
         },
       }),
       prisma.event.count({ where }),
@@ -48,12 +46,7 @@ export async function GET(request: NextRequest) {
 
     return apiSuccess({
       events,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     });
   } catch (error) {
     console.error('GET /api/events error:', error);
@@ -61,81 +54,78 @@ export async function GET(request: NextRequest) {
   }
 }
 
+async function uniqueSlug(base: string): Promise<string> {
+  const slug = slugify(base) || 'evento';
+  const exists = await prisma.event.findUnique({ where: { slug } });
+  return exists ? `${slug}-${Date.now().toString(36)}` : slug;
+}
+
 /**
  * POST /api/events
- * Admin only: create a new event
+ * Admin: cria evento (e ocorrências, se recorrente). Cada evento nasce com a
+ * modalidade padrão "Inscrição".
  */
 export async function POST(request: NextRequest) {
   try {
     const auth = await requireAuth();
     if (!auth.authenticated) return auth.response;
 
-    const body = await request.json();
-    const validation = createEventSchema.safeParse(body);
-
+    const validation = createEventSchema.safeParse(await request.json());
     if (!validation.success) {
       return apiError(validation.error.errors[0]?.message || 'Dados inválidos', 400);
     }
-
     const data = validation.data;
-
-    // Generate unique slug
-    let slug = slugify(data.title);
-    const existingSlug = await prisma.event.findUnique({ where: { slug } });
-    if (existingSlug) {
-      slug = `${slug}-${Date.now().toString(36)}`;
+    if (data.registrationOpensAt && data.registrationClosesAt && data.registrationOpensAt > data.registrationClosesAt) {
+      return apiError('A abertura das inscrições deve ser antes do encerramento', 400);
     }
 
-    const event = await prisma.event.create({
-      data: {
-        title: data.title,
-        slug,
-        description: data.description,
-        date: new Date(data.date),
-        time: data.time,
-        location: data.location,
-        coverImage: data.coverImage || null,
-        maxParticipants: data.maxParticipants || null,
-        googleFormUrl: data.googleFormUrl || null,
-        published: data.published,
-        featured: data.featured,
-        membersOnly: body.membersOnly || false,
-        recurrence: (body.recurrence as string) || null,
-        recurrenceDay: (body.recurrenceDay as string) || null,
-      },
+    const slug = await uniqueSlug(data.title);
+    const base = eventDataFromInput(data);
+    const actor = adminActor(auth.user);
+
+    const create = (extra: { slug: string; date: Date; featured: boolean }) =>
+      prisma.event.create({
+        data: {
+          ...base,
+          title: data.title,
+          description: data.description,
+          time: data.time,
+          location: data.location,
+          responsibleName: data.responsibleName,
+          ...extra,
+          tracks: { create: { title: 'Inscrição', membersOnly: data.membersOnly } },
+        },
+      });
+
+    const event = await create({ slug, date: new Date(data.date), featured: data.featured });
+    await logAudit({
+      actor,
+      action: 'EVENT_CREATE',
+      entity: 'Event',
+      entityId: event.id,
+      eventId: event.id,
+      summary: `Evento "${event.title}" criado (${event.published ? 'publicado' : 'rascunho'})`,
     });
 
-    // If recurring, create additional occurrences (up to 8 total)
-    const recurrence = body.recurrence as string;
-    if (recurrence && data.date) {
-      const baseDate = new Date(data.date);
-      const daysInterval = recurrence === 'WEEKLY' ? 7 : recurrence === 'BIWEEKLY' ? 14 : 30;
-      const maxOccurrences = 7; // 7 more (8 total with the first)
-
-      for (let i = 1; i <= maxOccurrences; i++) {
-        const nextDate = new Date(baseDate);
-        nextDate.setDate(nextDate.getDate() + (daysInterval * i));
-
-        const occSlug = `${slug}-${i + 1}`;
-
-        await prisma.event.create({
-          data: {
-            title: data.title,
-            slug: occSlug,
-            description: data.description,
-            date: nextDate,
-            time: data.time,
-            location: data.location,
-            coverImage: data.coverImage || null,
-            maxParticipants: data.maxParticipants || null,
-            googleFormUrl: data.googleFormUrl || null,
-            published: data.published,
-            featured: false,
-            membersOnly: body.membersOnly || false,
-            recurrence: recurrence,
-            recurrenceDay: (body.recurrenceDay as string) || null,
-          },
-        }).catch(() => {}); // Ignore slug conflicts
+    // Recorrente: cria mais 7 ocorrências (8 no total)
+    if (data.recurrence) {
+      const interval = data.recurrence === 'WEEKLY' ? 7 : data.recurrence === 'BIWEEKLY' ? 14 : 30;
+      for (let i = 1; i <= 7; i++) {
+        const nextDate = new Date(data.date);
+        nextDate.setDate(nextDate.getDate() + interval * i);
+        try {
+          const occ = await create({ slug: `${slug}-${i + 1}`, date: nextDate, featured: false });
+          await logAudit({
+            actor,
+            action: 'EVENT_CREATE',
+            entity: 'Event',
+            entityId: occ.id,
+            eventId: occ.id,
+            summary: `Ocorrência ${i + 1} de "${occ.title}" criada`,
+          });
+        } catch {
+          // conflito de slug: ignora esta ocorrência
+        }
       }
     }
 

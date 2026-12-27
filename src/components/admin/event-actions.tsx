@@ -14,7 +14,7 @@ export function EventActions({ eventId }: EventActionsProps) {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const handleDelete = async () => {
-    if (!confirm('Tem certeza que deseja excluir este evento?')) return;
+    if (!confirm('Excluir este evento e TODAS as inscrições dele? Isso não pode ser desfeito (a exclusão fica registrada na auditoria).')) return;
 
     setIsDeleting(true);
     try {
@@ -32,14 +32,14 @@ export function EventActions({ eventId }: EventActionsProps) {
   return (
     <div className="flex items-center gap-1">
       <Link
-        href={`/admin/eventos/${eventId}`}
+        href={`/admin/eventos/${eventId}?aba=informacoes`}
         className="rounded-lg p-2 text-polar-400 transition-colors hover:bg-white/5 hover:text-white"
         title="Editar"
       >
         <Pencil size={15} />
       </Link>
       <Link
-        href={`/admin/eventos/${eventId}/inscritos`}
+        href={`/admin/eventos/${eventId}?aba=inscritos`}
         className="rounded-lg p-2 text-polar-400 transition-colors hover:bg-white/5 hover:text-cyan-400"
         title="Ver inscritos"
       >

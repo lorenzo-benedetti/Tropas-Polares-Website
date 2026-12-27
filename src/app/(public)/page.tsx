@@ -19,7 +19,7 @@ async function getHomeData() {
         where: { published: true, date: { gte: now } },
         orderBy: { date: 'asc' },
         take: 3,
-        include: { _count: { select: { registrations: true } } },
+        include: { _count: { select: { registrations: { where: { status: { in: ['PENDING', 'CONFIRMED'] } } } } } },
       }),
       prisma.post.findMany({
         where: { published: true, featured: true },

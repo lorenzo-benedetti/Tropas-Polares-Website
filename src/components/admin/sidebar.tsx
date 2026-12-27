@@ -15,6 +15,7 @@ import {
   ClipboardList,
   Trophy,
   Flag,
+  History,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -24,7 +25,9 @@ const ADMIN_NAV = [
   { label: 'Notícias', href: '/admin/noticias', icon: FileText },
   { label: 'Galeria', href: '/admin/galeria', icon: Image },
   { label: 'Membros', href: '/admin/membros', icon: Users },
+  { label: 'Solicitações', href: '/admin/solicitacoes', icon: ClipboardList },
   { label: 'Mensagens', href: '/admin/mensagens', icon: MessageSquare },
+  { label: 'Auditoria', href: '/admin/auditoria', icon: History },
   { label: 'Parade 2027', href: '/admin/parade', icon: Flag },
 ];
 
