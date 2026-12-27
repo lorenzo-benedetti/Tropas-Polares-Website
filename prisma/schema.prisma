@@ -120,6 +120,9 @@ model EventTrack {
   capacity         Int?     // null = ilimitado (vale também o limite do evento)
   requiresApproval Boolean  @default(false) @map("requires_approval")
   generateCode     Boolean  @default(false) @map("generate_code") // código de 6 dígitos
+  // Período próprio (opcional), dentro do período do evento
+  registrationOpensAt  DateTime? @map("registration_opens_at")
+  registrationClosesAt DateTime? @map("registration_closes_at")
   sortOrder        Int      @default(0) @map("sort_order")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")

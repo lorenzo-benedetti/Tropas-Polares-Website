@@ -99,26 +99,6 @@ export function galleryCategoryDbValues(category: GalleryCategoryValue): string[
 }
 
 /**
- * CTA de destaque na Home (Inscrição do Parade).
- * Controle por variáveis de ambiente (Vercel > Settings > Environment Variables),
- * sem necessidade de migração:
- *  - NEXT_PUBLIC_PARADE_CTA_ENABLED = "false" desativa o CTA
- *  - NEXT_PUBLIC_PARADE_CTA_URL     = link do Google Forms / página do evento
- *  - NEXT_PUBLIC_PARADE_CTA_LABEL   = texto do botão
- *  - NEXT_PUBLIC_PARADE_CTA_TITLE   = título do banner
- *  - NEXT_PUBLIC_PARADE_CTA_SUBTITLE= linha de apoio
- */
-export const PARADE_CTA = {
-  enabled: process.env.NEXT_PUBLIC_PARADE_CTA_ENABLED !== 'false',
-  url: process.env.NEXT_PUBLIC_PARADE_CTA_URL || '/parade-2027',
-  label: process.env.NEXT_PUBLIC_PARADE_CTA_LABEL || 'Inscrever-se agora',
-  title: process.env.NEXT_PUBLIC_PARADE_CTA_TITLE || 'Tropas Parade 2027 — Inscrições Abertas',
-  subtitle:
-    process.env.NEXT_PUBLIC_PARADE_CTA_SUBTITLE ||
-    'Sábado, 5 de junho de 2027 · Sede do Tropas Polares, Curitiba',
-} as const;
-
-/**
  * Backdrop do Hero. Para trocar a imagem, defina NEXT_PUBLIC_HERO_BACKDROP_URL
  * ou coloque um arquivo em /public (ex: '/images/hero-backdrop.jpg') e use o caminho aqui.
  * Vazio = placeholder em gradiente.

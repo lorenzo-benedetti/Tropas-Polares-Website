@@ -25,5 +25,8 @@ export function eventDataFromInput(data: Partial<CreateEventInput>) {
     ...(data.registrationClosesAt !== undefined && { registrationClosesAt: data.registrationClosesAt }),
     ...(data.waitlistEnabled !== undefined && { waitlistEnabled: data.waitlistEnabled }),
     ...(data.showParticipants !== undefined && { showParticipants: data.showParticipants }),
+    ...(data.highlightOnHome !== undefined && { highlightOnHome: data.highlightOnHome }),
+    ...(data.regulationText !== undefined && { regulationText: data.regulationText }),
+    ...(data.regulationPdfUrl !== undefined && { regulationPdfUrl: data.regulationPdfUrl }),
   };
 }

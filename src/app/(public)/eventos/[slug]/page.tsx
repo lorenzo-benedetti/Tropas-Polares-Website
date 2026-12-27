@@ -8,7 +8,8 @@ import { ShareButton } from '@/components/features/share-button';
 import { EventGoogleSidebarCta, EventGoogleEmbedSection } from '@/components/features/event-google-registration';
 import type { Metadata } from 'next';
 import { googleAuthConfigured } from '@/lib/auth';
-import { ACTIVE_STATUSES, registrationWindow } from '@/lib/event-registration';
+import { ACTIVE_STATUSES, formatBrt, registrationWindow, trackWindow } from '@/lib/event-registration';
+import { FileText, Download } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,7 +90,7 @@ export default async function EventoDetailPage({ params }: PageProps) {
   // Modalidades (evento antigo sem nenhuma: mostra uma padrão, criada na 1ª inscrição)
   const tracks: PanelTrack[] = (event.tracks.length
     ? event.tracks
-    : [{ id: 'default', title: 'Inscrição', description: null, membersOnly: event.membersOnly, capacity: null, requiresApproval: false, generateCode: false, _count: { registrations: 0 } }]
+    : [{ id: 'default', title: 'Inscrição', description: null, membersOnly: event.membersOnly, capacity: null, requiresApproval: false, generateCode: false, registrationOpensAt: null, registrationClosesAt: null, _count: { registrations: 0 } }]
   ).map((t) => ({
     id: t.id,
     title: t.title,
@@ -98,6 +99,8 @@ export default async function EventoDetailPage({ params }: PageProps) {
     requiresApproval: t.requiresApproval,
     generateCode: t.generateCode,
     isFull: isFull || (t.capacity !== null && t._count.registrations >= t.capacity),
+    windowState: trackWindow(event, t),
+    opensAtLabel: t.registrationOpensAt ? formatBrt(t.registrationOpensAt) : null,
   }));
   const fields = event.formFields.map((f) => ({
     id: f.id,
@@ -211,6 +214,31 @@ export default async function EventoDetailPage({ params }: PageProps) {
                 {event.description}
               </div>
             </div>
+
+            {/* Regulamento */}
+            {(event.regulationText || event.regulationPdfUrl) && (
+              <div className="mt-6 flex flex-wrap gap-3">
+                {event.regulationText && (
+                  <a
+                    href={`/eventos/${event.slug}/regulamento`}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-cyan-500/50 px-4 text-sm font-medium text-cyan-400 hover:bg-cyan-500/10"
+                  >
+                    <FileText size={16} /> Ler regulamento
+                  </a>
+                )}
+                {event.regulationPdfUrl && (
+                  <a
+                    href={event.regulationPdfUrl}
+                    download
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-cyan-500/50 px-4 text-sm font-medium text-cyan-400 hover:bg-cyan-500/10"
+                  >
+                    <Download size={16} /> Baixar PDF
+                  </a>
+                )}
+              </div>
+            )}
 
             {/* Google Registration (Embed for forms, Card for docs) */}
             {event.googleFormUrl && !isPast && (

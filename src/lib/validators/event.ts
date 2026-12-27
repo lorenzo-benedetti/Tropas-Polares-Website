@@ -40,6 +40,13 @@ export const createEventSchema = z.object({
   registrationClosesAt: optionalDateTime,
   waitlistEnabled: z.boolean().default(true),
   showParticipants: z.boolean().default(false),
+  highlightOnHome: z.boolean().default(false),
+  regulationText: optionalText(60000),
+  regulationPdfUrl: z
+    .union([z.string(), z.null()])
+    .optional()
+    .refine((v) => !v || /^https?:\/\//i.test(v.trim()) || v.trim().startsWith('/'), 'Link do PDF inválido')
+    .transform((v) => (v === undefined ? undefined : v?.trim() ? v.trim() : null)),
 });
 
 export const updateEventSchema = createEventSchema.partial();

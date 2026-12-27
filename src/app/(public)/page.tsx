@@ -6,7 +6,9 @@ import { EventCard } from '@/components/features/event-card';
 import { PostCard } from '@/components/features/post-card';
 import { SnowParticles } from '@/components/features/snow-particles';
 import { Counter } from '@/components/features/counter';
-import { ParadeCta } from '@/components/features/parade-cta';
+import { HighlightCta, type HighlightCtaProps } from '@/components/features/highlight-cta';
+import { formatBrt, registrationWindow } from '@/lib/event-registration';
+import { formatDate } from '@/lib/utils';
 import { HighlightAlbums } from '@/components/features/highlight-albums';
 import { HERO_BACKDROP_URL } from '@/lib/constants';
 import { WargameShowcase } from '@/components/features/wargame-showcase';
@@ -40,8 +42,44 @@ async function getHomeData() {
   }
 }
 
+/**
+ * Banner do evento marcado como "destaque na Home" no painel.
+ * Some sozinho se o evento passou, foi cancelado ou as inscrições encerraram.
+ */
+async function getHighlight(): Promise<HighlightCtaProps | null> {
+  try {
+    const startOfToday = new Date();
+    startOfToday.setUTCHours(0, 0, 0, 0);
+    const event = await prisma.event.findFirst({
+      where: { highlightOnHome: true, published: true, cancelledAt: null, date: { gte: startOfToday } },
+      orderBy: { date: 'asc' },
+    });
+    if (!event) return null;
+
+    const state = registrationWindow(event);
+    if (state === 'closed') return null;
+
+    const base = `${formatDate(event.date)} · ${event.location}`;
+    if (state === 'open') {
+      return { href: `/eventos/${event.slug}`, title: `${event.title} — Inscrições Abertas`, subtitle: base, label: 'Inscrever-se agora' };
+    }
+    if (state === 'upcoming' && event.registrationOpensAt) {
+      return {
+        href: `/eventos/${event.slug}`,
+        title: event.title,
+        subtitle: `Inscrições a partir de ${formatBrt(event.registrationOpensAt)} · ${formatDate(event.date)}`,
+        label: 'Saiba mais',
+      };
+    }
+    // Evento sem inscrições pelo site: banner informativo
+    return { href: `/eventos/${event.slug}`, title: event.title, subtitle: base, label: 'Saiba mais' };
+  } catch {
+    return null;
+  }
+}
+
 export default async function Home() {
-  const { events, posts, campaigns } = await getHomeData();
+  const [{ events, posts, campaigns }, highlight] = await Promise.all([getHomeData(), getHighlight()]);
 
   return (
     <>
@@ -86,7 +124,7 @@ export default async function Home() {
             </p>
           </div>
 
-          <ParadeCta />
+          {highlight && <HighlightCta {...highlight} />}
 
           <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row animate-slide-up">
             <Link href="/contato">

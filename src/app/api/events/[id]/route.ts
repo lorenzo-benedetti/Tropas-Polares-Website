@@ -11,7 +11,8 @@ const AUDITED_FIELDS = [
   'title', 'description', 'date', 'time', 'location', 'responsibleName', 'coverImage',
   'maxParticipants', 'googleFormUrl', 'published', 'featured', 'membersOnly', 'isPaid', 'price',
   'feeNote', 'recurrence', 'recurrenceDay', 'registrationEnabled', 'registrationOpensAt',
-  'registrationClosesAt', 'waitlistEnabled', 'showParticipants',
+  'registrationClosesAt', 'waitlistEnabled', 'showParticipants', 'highlightOnHome', 'regulationText',
+  'regulationPdfUrl',
 ] as const;
 
 /**
@@ -65,10 +66,32 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       if (taken) slug = `${slug}-${Date.now().toString(36)}`;
     }
 
+    // Só um evento em destaque na Home por vez
+    let unhighlighted: { id: string; title: string }[] = [];
+    if (data.highlightOnHome === true && !existing.highlightOnHome) {
+      unhighlighted = await prisma.event.findMany({
+        where: { highlightOnHome: true, id: { not: params.id } },
+        select: { id: true, title: true },
+      });
+      await prisma.event.updateMany({ where: { highlightOnHome: true, id: { not: params.id } }, data: { highlightOnHome: false } });
+    }
+
     const event = await prisma.event.update({
       where: { id: params.id },
       data: { ...update, slug },
     });
+
+    for (const other of unhighlighted) {
+      await logAudit({
+        actor: adminActor(auth.user),
+        action: 'EVENT_UPDATE',
+        entity: 'Event',
+        entityId: other.id,
+        eventId: other.id,
+        summary: `"${other.title}" saiu do destaque da Home (substituído por "${event.title}")`,
+        changes: { highlightOnHome: { de: true, para: false } },
+      });
+    }
 
     // Evento com uma só modalidade: "só membros" do evento vale para ela.
     // Com várias, cada modalidade tem o próprio controle (aba Formulário).

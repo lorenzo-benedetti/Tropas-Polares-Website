@@ -5,6 +5,8 @@ import { Button, Badge } from '@/components/ui';
 import { formatDate } from '@/lib/utils';
 import { EventActions } from '@/components/admin/event-actions';
 import { ACTIVE_STATUSES } from '@/lib/event-registration';
+import { isParade2027Migrated } from '@/lib/migrations/parade-2027';
+import { ParadeMigrationBanner } from '@/components/admin/parade-migration-banner';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,8 +22,17 @@ async function getEvents() {
   }
 }
 
+async function getParadeMigration() {
+  try {
+    if (await isParade2027Migrated()) return null;
+    return { oldRegistrations: await prisma.paradeRegistration.count({ where: { edition: '2027' } }) };
+  } catch {
+    return null;
+  }
+}
+
 export default async function AdminEventosPage() {
-  const events = await getEvents();
+  const [events, paradeMigration] = await Promise.all([getEvents(), getParadeMigration()]);
 
   return (
     <div>
@@ -36,6 +47,8 @@ export default async function AdminEventosPage() {
           <Button leftIcon={<Plus size={16} />}>Criar Evento</Button>
         </Link>
       </div>
+
+      {paradeMigration && <ParadeMigrationBanner oldRegistrations={paradeMigration.oldRegistrations} />}
 
       {/* Events Table */}
       {events.length === 0 ? (

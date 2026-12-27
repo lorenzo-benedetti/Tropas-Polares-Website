@@ -16,6 +16,16 @@ const trackSchema = z.object({
   capacity: z.number().int().positive('Vagas da modalidade deve ser maior que zero').nullable(),
   requiresApproval: z.boolean(),
   generateCode: z.boolean(),
+  registrationOpensAt: z
+    .string()
+    .nullable()
+    .optional()
+    .refine((v) => !v || !isNaN(Date.parse(v)), 'Data de abertura inválida'),
+  registrationClosesAt: z
+    .string()
+    .nullable()
+    .optional()
+    .refine((v) => !v || !isNaN(Date.parse(v)), 'Data de encerramento inválida'),
 });
 
 const fieldSchema = z.object({
@@ -65,6 +75,8 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
         capacity: t.capacity,
         requiresApproval: t.requiresApproval,
         generateCode: t.generateCode,
+        registrationOpensAt: t.registrationOpensAt,
+        registrationClosesAt: t.registrationClosesAt,
         registrations: t._count.registrations,
       })),
       fields: event.formFields.map((f) => ({
@@ -152,6 +164,8 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
           capacity: t.capacity,
           requiresApproval: t.requiresApproval,
           generateCode: t.generateCode,
+          registrationOpensAt: t.registrationOpensAt ? new Date(t.registrationOpensAt) : null,
+          registrationClosesAt: t.registrationClosesAt ? new Date(t.registrationClosesAt) : null,
           sortOrder: index,
         };
         if (isTemp(t.id)) {
