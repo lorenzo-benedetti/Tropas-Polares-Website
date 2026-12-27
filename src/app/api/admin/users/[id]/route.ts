@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { isSuperAdminEmail } from '@/lib/admin-access';
+import { adminActor, logAudit } from '@/lib/audit';
 import { revalidatePath } from 'next/cache';
 
 /**
@@ -71,15 +72,12 @@ export async function PUT(
         data: { totpSecret: null, totpEnabledAt: null, totpFailedCount: 0, totpLockedUntil: null },
         select: { id: true, name: true, email: true },
       });
-      await prisma.adminLog.create({
-        data: {
-          adminId: auth.user?.id || 'system',
-          adminName: auth.user?.name || 'Sistema',
-          action: 'UPDATE',
-          entity: 'User',
-          entityId: target.id,
-          details: JSON.stringify({ reset2fa: true, email: target.email }),
-        },
+      await logAudit({
+        actor: adminActor(auth.user),
+        action: 'ADMIN_RESET_2FA',
+        entity: 'User',
+        entityId: target.id,
+        summary: `Redefiniu o 2FA de ${target.name} (${target.email})`,
       });
       revalidatePath('/admin/membros');
       return apiSuccess({ message: `2FA de ${target.name} redefinido. No próximo login ele cadastra o app de novo.` });
@@ -161,27 +159,31 @@ export async function DELETE(
 
     // Cannot delete chief admin
     const targetUser = await prisma.user.findUnique({ where: { id: params.id } });
-    if (isChief(targetUser?.email)) {
+    if (!targetUser) return apiError('Administrador não encontrado', 404);
+    if (isChief(targetUser.email)) {
       return apiError('Não é possível remover o administrador principal', 400);
     }
 
-    const user = await prisma.user.delete({
-      where: { id: params.id },
+    // Notícias e mensagens enviadas por ele passam para quem está removendo
+    // (o banco não deixa apagar um usuário que é autor de algo).
+    const { user, posts, messages } = await prisma.$transaction(async (tx) => {
+      const posts = await tx.post.updateMany({ where: { authorId: targetUser.id }, data: { authorId: auth.user.id } });
+      const messages = await tx.adminMessage.updateMany({
+        where: { fromAdminId: targetUser.id },
+        data: { fromAdminId: auth.user.id },
+      });
+      const user = await tx.user.delete({ where: { id: targetUser.id } });
+      return { user, posts: posts.count, messages: messages.count };
     });
 
-    // Log action
-    await prisma.adminLog.create({
-      data: {
-        adminId: auth.user?.id || 'system',
-        adminName: auth.user?.name || 'Sistema',
-        action: 'DELETE',
-        entity: 'User',
-        entityId: user.id,
-        details: JSON.stringify({
-          name: user.name,
-          email: user.email,
-        }),
-      },
+    await logAudit({
+      actor: adminActor(auth.user),
+      action: 'ADMIN_REMOVE',
+      entity: 'User',
+      entityId: user.id,
+      summary: `Removeu o administrador ${user.name} (${user.email})${
+        posts || messages ? `; ${posts} notícia(s) e ${messages} mensagem(ns) passaram para ${auth.user.name ?? auth.user.email}` : ''
+      }`,
     });
 
     revalidatePath('/admin/membros');

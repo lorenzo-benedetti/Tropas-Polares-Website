@@ -100,4 +100,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   REGISTRATION_CANCEL: 'Inscrição cancelada pelo participante',
   REGISTRATION_FEE: 'Taxa marcada/desmarcada',
   REGISTRATIONS_EXPORT: 'Lista exportada (CSV)',
+  ADMIN_ADD: 'Administrador adicionado',
+  ADMIN_REMOVE: 'Administrador removido',
+  ADMIN_RESET_2FA: '2FA de administrador redefinido',
 };

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { hash } from 'bcryptjs';
 import { randomBytes } from 'crypto';
+import { adminActor, logAudit } from '@/lib/audit';
 import { revalidatePath } from 'next/cache';
 
 /**
@@ -53,14 +54,18 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const name = typeof body?.name === 'string' ? body.name.trim() : '';
-    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const memberId = typeof body?.memberId === 'string' ? body.memberId : '';
     const role = body?.role === 'EDITOR' ? 'EDITOR' : 'ADMIN';
 
-    // Validation (o acesso é pelo Google: não há senha)
-    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return apiError('Informe o nome e um e-mail Google válido', 400);
+    // Para ser administrador, precisa ser MEMBRO ativo (o acesso é pelo Google do membro)
+    const member = memberId
+      ? await prisma.member.findFirst({ where: { id: memberId, active: true }, select: { name: true, email: true } })
+      : null;
+    if (!member) {
+      return apiError('Escolha um membro ativo. Para ser administrador, a pessoa precisa ser membro.', 400);
     }
+    const name = member.name;
+    const email = member.email.trim().toLowerCase();
 
     // Check if email already exists
     const existingUser = await prisma.user.findFirst({
@@ -81,20 +86,12 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Log action
-    await prisma.adminLog.create({
-      data: {
-        adminId: auth.user?.id || 'system',
-        adminName: auth.user?.name || 'Sistema',
-        action: 'CREATE',
-        entity: 'User',
-        entityId: user.id,
-        details: JSON.stringify({
-          name,
-          email,
-          role: user.role,
-        }),
-      },
+    await logAudit({
+      actor: adminActor(auth.user),
+      action: 'ADMIN_ADD',
+      entity: 'User',
+      entityId: user.id,
+      summary: `Tornou ${name} (${email}) administrador`,
     });
 
     revalidatePath('/admin/membros');
