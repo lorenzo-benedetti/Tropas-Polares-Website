@@ -89,6 +89,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   EVENT_CREATE: 'Evento criado',
   EVENT_UPDATE: 'Evento alterado',
   EVENT_DELETE: 'Evento excluído',
+  EVENT_FORM_UPDATE: 'Formulário de inscrição alterado',
   REGISTRATION_CREATE: 'Inscrição feita',
   REGISTRATION_WAITLIST: 'Entrou na lista de espera',
   REGISTRATION_CONFIRM: 'Inscrição confirmada',

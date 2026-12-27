@@ -3,7 +3,7 @@ import { prisma } from '@/lib/db';
 import { Container, Badge } from '@/components/ui';
 import { Calendar, MapPin, Users, Clock, UserRound } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
-import { EventRsvpForm } from '@/components/features/event-rsvp-form';
+import { EventRegistrationPanel, type PanelTrack } from '@/components/features/event-registration-panel';
 import { ShareButton } from '@/components/features/share-button';
 import { EventGoogleSidebarCta, EventGoogleEmbedSection } from '@/components/features/event-google-registration';
 import type { Metadata } from 'next';
@@ -20,7 +20,14 @@ async function getEvent(slug: string) {
   try {
     const event = await prisma.event.findFirst({
       where: { slug, published: true },
-      include: { _count: { select: { registrations: { where: { status: { in: ACTIVE_STATUSES } } } } } },
+      include: {
+        _count: { select: { registrations: { where: { status: { in: ACTIVE_STATUSES } } } } },
+        tracks: {
+          orderBy: { sortOrder: 'asc' },
+          include: { _count: { select: { registrations: { where: { status: { in: ACTIVE_STATUSES } } } } } },
+        },
+        formFields: { orderBy: { sortOrder: 'asc' } },
+      },
     });
     return event;
   } catch {
@@ -78,6 +85,45 @@ export default async function EventoDetailPage({ params }: PageProps) {
   const opensAtLabel = event.registrationOpensAt
     ? event.registrationOpensAt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'long', timeStyle: 'short' })
     : null;
+
+  // Modalidades (evento antigo sem nenhuma: mostra uma padrão, criada na 1ª inscrição)
+  const tracks: PanelTrack[] = (event.tracks.length
+    ? event.tracks
+    : [{ id: 'default', title: 'Inscrição', description: null, membersOnly: event.membersOnly, capacity: null, requiresApproval: false, generateCode: false, _count: { registrations: 0 } }]
+  ).map((t) => ({
+    id: t.id,
+    title: t.title,
+    description: t.description,
+    membersOnly: t.membersOnly,
+    requiresApproval: t.requiresApproval,
+    generateCode: t.generateCode,
+    isFull: isFull || (t.capacity !== null && t._count.registrations >= t.capacity),
+  }));
+  const fields = event.formFields.map((f) => ({
+    id: f.id,
+    label: f.label,
+    type: f.type,
+    options: f.options,
+    required: f.required,
+    helpText: f.helpText,
+    trackId: f.trackId,
+  }));
+  // Formulário grande (várias modalidades ou perguntas) vai para a coluna principal
+  const fullForm = tracks.length > 1 || fields.length > 0;
+  const showForm = !isPast && !event.googleFormUrl;
+  const panelProps = {
+    eventSlug: event.slug,
+    windowState,
+    opensAtLabel,
+    waitlistEnabled: event.waitlistEnabled,
+    eventMembersOnly: event.membersOnly,
+    isPaid: event.isPaid,
+    price: event.price,
+    feeNote: event.feeNote,
+    googleEnabled: googleAuthConfigured,
+    tracks,
+    fields,
+  };
 
   return (
     <section className="py-8">
@@ -171,6 +217,16 @@ export default async function EventoDetailPage({ params }: PageProps) {
               <EventGoogleEmbedSection url={event.googleFormUrl} eventTitle={event.title} />
             )}
 
+            {/* Formulário completo (várias modalidades ou perguntas extras) */}
+            {showForm && fullForm && (
+              <div id="inscricao" className="mt-8 scroll-mt-28">
+                <h2 className="mb-3 text-lg font-semibold text-white">Inscrição</h2>
+                <div className="rounded-xl border border-navy-800 bg-navy-900 p-5">
+                  <EventRegistrationPanel {...panelProps} layout="full" />
+                </div>
+              </div>
+            )}
+
             {/* Lista pública de inscritos (opção do admin) */}
             {participants && (
               <div className="mt-8">
@@ -222,19 +278,21 @@ export default async function EventoDetailPage({ params }: PageProps) {
                 </div>
               ) : event.googleFormUrl ? (
                 <EventGoogleSidebarCta url={event.googleFormUrl} isPast={isPast} />
+              ) : fullForm ? (
+                <div className="text-center">
+                  <p className="font-medium text-white">Inscrições</p>
+                  <p className="mt-1 text-sm text-polar-400">
+                    {tracks.length > 1 ? `${tracks.length} modalidades disponíveis` : 'Preencha o formulário'}
+                  </p>
+                  <a
+                    href="#inscricao"
+                    className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-5 text-sm font-semibold text-white hover:from-cyan-400 hover:to-blue-500"
+                  >
+                    Ir para a inscrição
+                  </a>
+                </div>
               ) : (
-                <EventRsvpForm
-                  eventSlug={event.slug}
-                  windowState={windowState}
-                  opensAtLabel={opensAtLabel}
-                  isFull={isFull}
-                  waitlistEnabled={event.waitlistEnabled}
-                  membersOnly={event.membersOnly}
-                  isPaid={event.isPaid}
-                  price={event.price}
-                  feeNote={event.feeNote}
-                  googleEnabled={googleAuthConfigured}
-                />
+                <EventRegistrationPanel {...panelProps} layout="compact" />
               )}
             </div>
           </div>
