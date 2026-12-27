@@ -64,15 +64,17 @@ async function uniqueSlug(title: string): Promise<string> {
  */
 export async function POST(request: NextRequest) {
   try {
-    // Login primeiro (admin ou membro), depois os dados
-    const admin = await getAdminActor();
-    const member = admin ? null : await getCurrentMember();
+    // Login primeiro (admin ou membro), depois os dados.
+    // Um admin também pode ser membro (mesma sessão Google): quem decide o caminho
+    // é o formulário. Só o formulário do painel envia `leaderId` (o mestre escolhido).
+    const [admin, member] = await Promise.all([getAdminActor(), getCurrentMember()]);
     if (!admin && !member) return apiError('Somente membros podem propor campanhas. Faça login.', 401);
 
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) return apiError('Dados inválidos', 400);
 
-    if (admin) {
+    const adminCreate = Boolean(admin) && 'leaderId' in body;
+    if (admin && adminCreate) {
       const parsed = campaignEditSchema.safeParse(body);
       if (!parsed.success) return apiError(firstZodError(parsed.error), 400);
       const leaderId = typeof body.leaderId === 'string' ? body.leaderId : '';
@@ -96,7 +98,7 @@ export async function POST(request: NextRequest) {
       return apiSuccess({ campaign, message: 'Campanha criada como rascunho. Publique quando estiver pronta.' }, 201);
     }
 
-    if (!member) return apiError('Não autorizado', 401);
+    if (!member) return apiError('Para propor pela Área do Membro você precisa ser membro ativo. Admins criam pelo painel.', 403);
 
     const parsed = campaignProposalSchema.safeParse(body);
     if (!parsed.success) return apiError(firstZodError(parsed.error), 400);

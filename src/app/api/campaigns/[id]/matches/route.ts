@@ -78,15 +78,15 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const campaign = await prisma.campaign.findUnique({ where: { id: params.id } });
     if (!campaign || campaign.approvalStatus !== 'APPROVED') return apiError('Campanha não encontrada', 404);
 
-    const manager = await requireCampaignManager(params.id);
+    const [manager, member] = await Promise.all([requireCampaignManager(params.id), getCurrentMember()]);
+    // Partida da própria pessoa (mestre ou admin que também joga) precisa da confirmação do oponente
+    const isOwnMatch = Boolean(member && (member.id === player1Id || member.id === player2Id));
     let actor: AuditActor;
     let confirmed = false;
-    if (manager.ok) {
+    if (manager.ok && !isOwnMatch) {
       actor = manager.actor;
-      const isOwnMatch = !manager.isAdmin && (manager.memberId === player1Id || manager.memberId === player2Id);
-      confirmed = !isOwnMatch;
+      confirmed = true;
     } else {
-      const member = await getCurrentMember();
       if (!member) return apiError('Somente membros inscritos registram partidas. Faça login.', 401);
       if (member.id !== player1Id) return apiError('Registre só as suas partidas (você é o jogador 1).', 403);
       if (!campaign.published) return apiError('Campanha não encontrada', 404);
@@ -169,14 +169,13 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     });
     if (!match) return apiError('Partida não encontrada', 404);
 
-    const manager = await requireCampaignManager(params.id);
+    const [manager, member] = await Promise.all([requireCampaignManager(params.id), getCurrentMember()]);
     let actor: AuditActor | null = manager.ok ? manager.actor : null;
-    // Mestre que jogou a partida não confirma a própria partida como mestre
-    const managerCanConfirm =
-      manager.ok && (manager.isAdmin || (manager.memberId !== match.player1Id && manager.memberId !== match.player2Id));
+    // Quem jogou a partida (mestre ou admin que também joga) não confirma a própria partida como gestor
+    const playedIt = Boolean(member && (member.id === match.player1Id || member.id === match.player2Id));
+    const managerCanConfirm = manager.ok && !playedIt;
     let isOpponent = false;
     if (!managerCanConfirm) {
-      const member = await getCurrentMember();
       if (member && member.id === match.player2Id) {
         isOpponent = true;
         actor = memberActor(member);
