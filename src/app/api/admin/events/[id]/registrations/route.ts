@@ -5,6 +5,7 @@ import { apiError, apiSuccess, requireAuth } from '@/lib/auth-helpers';
 import { adminActor, logAudit } from '@/lib/audit';
 import { buildCsv, csvFileName } from '@/lib/csv';
 import { REGISTRATION_STATUS_LABELS } from '@/lib/event-registration';
+import { effectiveFee } from '@/lib/event-fee';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,14 +59,23 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     const registrations = await prisma.eventRegistration.findMany({
       where,
       orderBy: { createdAt: 'asc' },
-      include: { track: { select: { id: true, title: true } }, member: { select: { id: true } } },
+      include: { track: { select: { id: true, title: true, feeAmount: true, feeNote: true } }, member: { select: { id: true } } },
     });
+
+    // Taxa: da modalidade ou do evento (informativa)
+    const feeOf = (r: (typeof registrations)[number]) => effectiveFee(event, r.track);
+    const anyFee = event.isPaid || event.tracks.some((t) => t.feeAmount !== null);
+    const feeColumns = (r: (typeof registrations)[number]) => {
+      const fee = feeOf(r);
+      if (!fee) return ['Sem taxa', ''];
+      return [fee.amount !== null ? fee.amount.toFixed(2).replace('.', ',') : 'Sim', r.feePaid ? 'Sim' : 'Não'];
+    };
 
     if (searchParams.get('format') === 'csv') {
       const fields = event.formFields;
       const header = [
         'Nº', 'Nome', 'E-mail', 'Celular', 'Membro', 'Modalidade', 'Status', 'Data da inscrição',
-        ...(event.isPaid ? ['Taxa paga'] : []),
+        ...(anyFee ? ['Taxa', 'Taxa paga'] : []),
         'Código', 'Motivo da retirada', 'Retirado por', 'Retirado em',
         ...fields.map((f) => f.label),
       ];
@@ -80,7 +90,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
           r.track.title,
           REGISTRATION_STATUS_LABELS[r.status],
           r.createdAt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
-          ...(event.isPaid ? [r.feePaid ? 'Sim' : 'Não'] : []),
+          ...(anyFee ? feeColumns(r) : []),
           r.validationCode ?? '',
           r.removedReason ?? '',
           r.removedBy ?? '',
@@ -121,7 +131,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         id: event.id,
         title: event.title,
         maxParticipants: event.maxParticipants,
-        isPaid: event.isPaid,
+        isPaid: anyFee,
         waitlistEnabled: event.waitlistEnabled,
         tracks: event.tracks.map((t) => ({ id: t.id, title: t.title, capacity: t.capacity })),
         formFields: event.formFields.map((f) => ({ id: f.id, label: f.label })),
@@ -138,6 +148,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         answers: r.answers,
         validationCode: r.validationCode,
         feePaid: r.feePaid,
+        hasFee: Boolean(feeOf(r)),
         feePaidAt: r.feePaidAt,
         removedReason: r.removedReason,
         removedBy: r.removedBy,

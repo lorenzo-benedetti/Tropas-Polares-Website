@@ -12,6 +12,7 @@ interface Item {
   status: Status;
   validationCode: string | null;
   feePaid: boolean;
+  fee: { amount: number | null; note: string | null } | null;
   removedReason: string | null;
   track: { id: string; title: string };
   event: { id: string; title: string; slug: string; date: string; time: string; location: string; isPaid: boolean };
@@ -97,8 +98,12 @@ export function MyRegistrations() {
             Código: <span className="font-mono text-sm tracking-widest text-cyan-300">{item.validationCode}</span>
           </p>
         )}
-        {item.event.isPaid && item.status !== 'REMOVED' && (
-          <p className="mt-1 text-xs text-polar-400">Taxa: {item.feePaid ? 'paga' : 'pendente (não é paga pelo site)'}</p>
+        {item.fee && item.status !== 'REMOVED' && (
+          <p className="mt-1 text-xs text-polar-400">
+            Taxa
+            {item.fee.amount !== null ? ` ${item.fee.amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : ''}
+            {item.fee.note ? ` (${item.fee.note})` : ''}: {item.feePaid ? 'paga' : 'pendente (não é paga pelo site)'}
+          </p>
         )}
         {item.removedReason && <p className="mt-2 text-xs text-red-300">Motivo: {item.removedReason}</p>}
         {canCancel && (

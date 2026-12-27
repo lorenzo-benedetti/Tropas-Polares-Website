@@ -24,6 +24,20 @@ export interface PanelTrack {
   /** Período próprio da modalidade (dentro do período do evento) */
   windowState: WindowState;
   opensAtLabel: string | null;
+  /** Taxa que vale para esta modalidade (dela ou do evento). null = sem taxa */
+  fee: { amount: number | null; note: string | null } | null;
+}
+
+const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+function FeeLine({ fee, compact }: { fee: { amount: number | null; note: string | null }; compact?: boolean }) {
+  return (
+    <div className={cn('rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300', compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-sm')}>
+      Taxa{fee.amount !== null ? <>: <strong>{brl(fee.amount)}</strong></> : null}
+      {fee.note ? <>. {fee.note}</> : null}
+      <span className="mt-0.5 block text-[11px] text-amber-400/80">O pagamento não é feito pelo site.</span>
+    </div>
+  );
 }
 
 export interface PanelField {
@@ -33,7 +47,8 @@ export interface PanelField {
   options: string[];
   required: boolean;
   helpText: string | null;
-  trackId: string | null;
+  /** Modalidades em que a pergunta aparece. Vazio = todas. */
+  trackIds: string[];
 }
 
 interface Props {
@@ -43,9 +58,7 @@ interface Props {
   opensAtLabel?: string | null;
   waitlistEnabled: boolean;
   eventMembersOnly: boolean;
-  isPaid: boolean;
-  price: number | null;
-  feeNote: string | null;
+
   googleEnabled: boolean;
   tracks: PanelTrack[];
   fields: PanelField[];
@@ -92,7 +105,8 @@ export function EventRegistrationPanel(props: Props) {
     void load();
   }, [load]);
 
-  const fieldsFor = (trackId: string) => props.fields.filter((f) => f.trackId === null || f.trackId === trackId);
+  const fieldsFor = (trackId: string) =>
+    props.fields.filter((f) => f.trackIds.length === 0 || f.trackIds.includes(trackId) || trackId === 'default');
 
   const submit = async (e: FormEvent, track: PanelTrack) => {
     e.preventDefault();
@@ -150,12 +164,11 @@ export function EventRegistrationPanel(props: Props) {
 
   /* ------------------------------- estados gerais ------------------------------- */
 
-  const feeBox = props.isPaid && (
-    <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-300">
-      Evento com taxa{props.price ? <>: <strong>R$ {props.price.toFixed(2).replace('.', ',')}</strong></> : null}.
-      <span className="mt-1 block text-xs text-amber-400/80">
-        {props.feeNote || 'O pagamento não é feito pelo site. A organização informa como pagar.'}
-      </span>
+  // Taxa: com uma só modalidade, aviso no topo; com várias, cada card mostra a sua
+  const singleFee = props.tracks.length === 1 ? props.tracks[0]?.fee ?? null : null;
+  const feeBox = singleFee && (
+    <div className="mb-4">
+      <FeeLine fee={singleFee} />
     </div>
   );
 
@@ -183,6 +196,21 @@ export function EventRegistrationPanel(props: Props) {
       <div>
         {props.layout === 'compact' && <h3 className="mb-2 text-lg font-semibold text-white">Inscrever-se</h3>}
         {feeBox}
+        {props.tracks.length > 1 && (
+          <ul className="mb-4 space-y-2">
+            {props.tracks.map((t) => (
+              <li key={t.id} className="rounded-lg border border-navy-800 bg-navy-900/40 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-white">{t.title}</span>
+                  {t.membersOnly && <Badge variant="info">Só membros</Badge>}
+                  {t.windowState === 'upcoming' && <Badge variant="warning">Abre em {t.opensAtLabel ?? 'breve'}</Badge>}
+                </div>
+                {t.description && <p className="mt-1 whitespace-pre-line text-xs text-polar-400">{t.description}</p>}
+                {t.fee && <div className="mt-2"><FeeLine fee={t.fee} compact /></div>}
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="mb-4 text-sm text-polar-400">
           {allMembersOnly
             ? 'Inscrição exclusiva para membros. Entre com o e-mail Google cadastrado pela diretoria.'
@@ -236,6 +264,11 @@ export function EventRegistrationPanel(props: Props) {
                 <div>
                   <p className="font-semibold text-white">{track.title}</p>
                   {track.description && <p className="mt-1 whitespace-pre-line text-sm text-polar-400">{track.description}</p>}
+                  {props.tracks.length > 1 && track.fee && (
+                    <div className="mt-2">
+                      <FeeLine fee={track.fee} compact />
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {track.membersOnly && <Badge variant="info">Só membros</Badge>}

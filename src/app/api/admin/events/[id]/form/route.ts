@@ -26,6 +26,9 @@ const trackSchema = z.object({
     .nullable()
     .optional()
     .refine((v) => !v || !isNaN(Date.parse(v)), 'Data de encerramento inválida'),
+  // Taxa só desta modalidade (null = sem taxa própria; vale a do evento, se houver)
+  feeAmount: z.number().min(0, 'Taxa inválida').max(100000).nullable().optional(),
+  feeNote: z.string().trim().max(300).nullable().optional(),
 });
 
 const fieldSchema = z.object({
@@ -35,7 +38,7 @@ const fieldSchema = z.object({
   options: z.array(z.string().trim().min(1).max(200)).max(60),
   required: z.boolean(),
   helpText: z.string().trim().max(500).optional().nullable(),
-  trackId: z.string().nullable(), // null = todas as modalidades
+  trackIds: z.array(z.string().min(1)).max(20), // vazio = todas as modalidades
 });
 
 const formSchema = z.object({
@@ -77,6 +80,8 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
         generateCode: t.generateCode,
         registrationOpensAt: t.registrationOpensAt,
         registrationClosesAt: t.registrationClosesAt,
+        feeAmount: t.feeAmount,
+        feeNote: t.feeNote,
         registrations: t._count.registrations,
       })),
       fields: event.formFields.map((f) => ({
@@ -86,7 +91,8 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
         options: f.options,
         required: f.required,
         helpText: f.helpText,
-        trackId: f.trackId,
+        // Só ids que ainda existem (lista vazia = todas)
+        trackIds: f.trackIds.filter((id) => event.tracks.some((t) => t.id === id)),
       })),
     });
   } catch (error) {
@@ -112,7 +118,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       if (fieldHasOptions(f.type) && f.options.length < 2) {
         return apiError(`A pergunta "${f.label}" precisa de pelo menos 2 opções`, 400);
       }
-      if (f.trackId && !tracks.some((t) => t.id === f.trackId)) {
+      if (f.trackIds.some((id) => !tracks.some((t) => t.id === id))) {
         return apiError(`A pergunta "${f.label}" aponta para uma modalidade que não existe`, 400);
       }
     }
@@ -166,6 +172,8 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
           generateCode: t.generateCode,
           registrationOpensAt: t.registrationOpensAt ? new Date(t.registrationOpensAt) : null,
           registrationClosesAt: t.registrationClosesAt ? new Date(t.registrationClosesAt) : null,
+          feeAmount: t.feeAmount ?? null,
+          feeNote: t.feeAmount !== null && t.feeAmount !== undefined ? t.feeNote || null : null,
           sortOrder: index,
         };
         if (isTemp(t.id)) {
@@ -192,7 +200,11 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
           options: fieldHasOptions(f.type) ? f.options : [],
           required: f.type === 'ACCEPT' ? true : f.required,
           helpText: f.helpText || null,
-          trackId: f.trackId ? idMap.get(f.trackId) ?? null : null,
+          // Todas as modalidades marcadas = lista vazia (vale também para modalidades criadas depois)
+          trackIds:
+            f.trackIds.length >= tracks.length
+              ? []
+              : Array.from(new Set(f.trackIds.map((id) => idMap.get(id)).filter((id): id is string => Boolean(id)))),
           sortOrder: index,
         };
         if (isTemp(f.id)) {
@@ -200,7 +212,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
           created.push(`pergunta "${f.label}"`);
         } else {
           const before = event.formFields.find((x) => x.id === f.id)!;
-          const diff = (['label', 'type', 'options', 'required', 'helpText', 'trackId'] as const).filter(
+          const diff = (['label', 'type', 'options', 'required', 'helpText', 'trackIds'] as const).filter(
             (k) => JSON.stringify(before[k]) !== JSON.stringify(data[k]),
           );
           if (diff.length) changed.push(`pergunta "${f.label}" (${diff.join(', ')})`);

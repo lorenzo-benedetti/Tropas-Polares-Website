@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
 import { apiError, apiSuccess } from '@/lib/auth-helpers';
 import { getGoogleIdentity } from '@/lib/identity';
+import { effectiveFee } from '@/lib/event-fee';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,14 +25,18 @@ export async function GET() {
         createdAt: true,
         feePaid: true,
         removedReason: true,
-        track: { select: { id: true, title: true } },
+        track: { select: { id: true, title: true, feeAmount: true, feeNote: true } },
         event: {
-          select: { id: true, title: true, slug: true, date: true, time: true, location: true, published: true, isPaid: true },
+          select: { id: true, title: true, slug: true, date: true, time: true, location: true, published: true, isPaid: true, price: true, feeNote: true },
         },
       },
     });
 
-    return apiSuccess({ registrations: registrations.filter((r) => r.event.published) });
+    return apiSuccess({
+      registrations: registrations
+        .filter((r) => r.event.published)
+        .map((r) => ({ ...r, fee: effectiveFee(r.event, r.track) })),
+    });
   } catch (error) {
     console.error('GET /api/member/registrations error:', error);
     return apiError('Erro ao buscar inscrições', 500);

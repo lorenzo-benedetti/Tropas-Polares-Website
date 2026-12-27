@@ -3,6 +3,7 @@ import type { Prisma, RegistrationStatus } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { apiError, apiSuccess, requireAuth } from '@/lib/auth-helpers';
 import { registrationActionSchema } from '@/lib/validators/event';
+import { effectiveFee } from '@/lib/event-fee';
 import { adminActor, logAudit } from '@/lib/audit';
 import {
   ACTIVE_STATUSES,
@@ -34,7 +35,10 @@ export async function PATCH(
 
     const reg = await prisma.eventRegistration.findFirst({
       where: { id: params.regId, eventId: params.id },
-      include: { event: { select: { id: true, title: true, isPaid: true } }, track: { select: { requiresApproval: true } } },
+      include: {
+        event: { select: { id: true, title: true, isPaid: true, price: true, feeNote: true } },
+        track: { select: { requiresApproval: true, feeAmount: true, feeNote: true } },
+      },
     });
     if (!reg) return apiError('Inscrição não encontrada', 404);
 
@@ -90,7 +94,7 @@ export async function PATCH(
         break;
       }
       case 'fee':
-        if (!reg.event.isPaid) return apiError('Este evento não tem taxa', 400);
+        if (!effectiveFee(reg.event, reg.track)) return apiError('Esta modalidade não tem taxa', 400);
         if (reg.feePaid === input.paid) return apiSuccess({ ok: true });
         data = { feePaid: input.paid, feePaidAt: input.paid ? new Date() : null };
         action = 'REGISTRATION_FEE';

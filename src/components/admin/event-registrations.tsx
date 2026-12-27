@@ -18,6 +18,7 @@ interface Registration {
   answers: Record<string, unknown> | null;
   validationCode: string | null;
   feePaid: boolean;
+  hasFee: boolean;
   removedReason: string | null;
   removedBy: string | null;
   removedAt: string | null;
@@ -259,7 +260,7 @@ export function EventRegistrations({ eventId }: { eventId: string }) {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 md:justify-end">
-                    {event.isPaid && reg.status !== 'REMOVED' && (
+                    {reg.hasFee && reg.status !== 'REMOVED' && (
                       <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-navy-700 px-2.5 py-1.5 text-xs text-polar-300">
                         <input
                           type="checkbox"

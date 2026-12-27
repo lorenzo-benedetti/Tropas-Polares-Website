@@ -123,13 +123,15 @@ model EventTrack {
   // Período próprio (opcional), dentro do período do evento
   registrationOpensAt  DateTime? @map("registration_opens_at")
   registrationClosesAt DateTime? @map("registration_closes_at")
+  // Taxa só desta modalidade (informativa; o site não cobra). Substitui a taxa do evento.
+  feeAmount        Float?   @map("fee_amount")
+  feeNote          String?  @map("fee_note")
   sortOrder        Int      @default(0) @map("sort_order")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
 
   event         Event               @relation(fields: [eventId], references: [id], onDelete: Cascade)
   registrations EventRegistration[]
-  formFields    EventFormField[]
 
   @@index([eventId])
   @@map("event_tracks")
@@ -139,7 +141,9 @@ model EventTrack {
 model EventFormField {
   id        String        @id @default(cuid())
   eventId   String        @map("event_id")
-  trackId   String?       @map("track_id") // null = vale para todas as modalidades
+  // Modalidades em que a pergunta aparece. Vazio = todas.
+  // (a coluna antiga "track_id" continua no banco, vazia e sem uso)
+  trackIds  String[]      @default([]) @map("track_ids")
   label     String
   type      FormFieldType
   options   String[]      // RADIO, CHECKBOXES, SELECT
@@ -148,8 +152,7 @@ model EventFormField {
   sortOrder Int           @default(0) @map("sort_order")
   createdAt DateTime      @default(now()) @map("created_at")
 
-  event Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  track EventTrack? @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@index([eventId])
   @@map("event_form_fields")

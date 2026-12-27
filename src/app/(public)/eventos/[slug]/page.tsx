@@ -10,6 +10,7 @@ import type { Metadata } from 'next';
 import { googleAuthConfigured } from '@/lib/auth';
 import { ACTIVE_STATUSES, formatBrt, registrationWindow, trackWindow } from '@/lib/event-registration';
 import { FileText, Download } from 'lucide-react';
+import { effectiveFee } from '@/lib/event-fee';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,7 +91,7 @@ export default async function EventoDetailPage({ params }: PageProps) {
   // Modalidades (evento antigo sem nenhuma: mostra uma padrão, criada na 1ª inscrição)
   const tracks: PanelTrack[] = (event.tracks.length
     ? event.tracks
-    : [{ id: 'default', title: 'Inscrição', description: null, membersOnly: event.membersOnly, capacity: null, requiresApproval: false, generateCode: false, registrationOpensAt: null, registrationClosesAt: null, _count: { registrations: 0 } }]
+    : [{ id: 'default', title: 'Inscrição', description: null, membersOnly: event.membersOnly, capacity: null, requiresApproval: false, generateCode: false, registrationOpensAt: null, registrationClosesAt: null, feeAmount: null, feeNote: null, _count: { registrations: 0 } }]
   ).map((t) => ({
     id: t.id,
     title: t.title,
@@ -101,6 +102,7 @@ export default async function EventoDetailPage({ params }: PageProps) {
     isFull: isFull || (t.capacity !== null && t._count.registrations >= t.capacity),
     windowState: trackWindow(event, t),
     opensAtLabel: t.registrationOpensAt ? formatBrt(t.registrationOpensAt) : null,
+    fee: effectiveFee(event, t),
   }));
   const fields = event.formFields.map((f) => ({
     id: f.id,
@@ -109,7 +111,7 @@ export default async function EventoDetailPage({ params }: PageProps) {
     options: f.options,
     required: f.required,
     helpText: f.helpText,
-    trackId: f.trackId,
+    trackIds: f.trackIds,
   }));
   // Formulário grande (várias modalidades ou perguntas) vai para a coluna principal
   const fullForm = tracks.length > 1 || fields.length > 0;
@@ -120,9 +122,6 @@ export default async function EventoDetailPage({ params }: PageProps) {
     opensAtLabel,
     waitlistEnabled: event.waitlistEnabled,
     eventMembersOnly: event.membersOnly,
-    isPaid: event.isPaid,
-    price: event.price,
-    feeNote: event.feeNote,
     googleEnabled: googleAuthConfigured,
     tracks,
     fields,
