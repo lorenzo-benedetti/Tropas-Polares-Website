@@ -65,13 +65,31 @@ export async function resolveGoogleAdmin(email: string, name: string): Promise<A
     return { id: created.id, role: created.role };
   }
 
-  return existing ? { id: existing.id, role: existing.role } : null;
+  if (!existing) return null;
+  // Para ser administrador, precisa ser membro ativo
+  if (!(await isActiveMember(normalized))) return null;
+  return { id: existing.id, role: existing.role };
 }
 
-/** Ainda é administrador? (usado para revogar acesso de quem foi removido) */
+/** O e-mail é de um membro ativo? */
+export async function isActiveMember(email: string): Promise<boolean> {
+  const member = await prisma.member.findFirst({
+    where: { email: { equals: email.trim(), mode: 'insensitive' }, active: true },
+    select: { id: true },
+  });
+  return Boolean(member);
+}
+
+/**
+ * Ainda é administrador? Usado a cada ação no painel para revogar o acesso de
+ * quem foi removido da lista de administradores ou deixou de ser membro ativo.
+ * Administradores principais não dependem do cadastro de membro (evita ficar trancado fora).
+ */
 export async function getAdminRole(userId: string): Promise<'ADMIN' | 'EDITOR' | null> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
-  return user?.role ?? null;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true } });
+  if (!user) return null;
+  if (isSuperAdminEmail(user.email)) return user.role;
+  return (await isActiveMember(user.email)) ? user.role : null;
 }
 
 /* ------------------------------ Segundo fator ------------------------------ */
