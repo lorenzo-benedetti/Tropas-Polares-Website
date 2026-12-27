@@ -6,7 +6,9 @@ import { EventCard } from '@/components/features/event-card';
 import { PostCard } from '@/components/features/post-card';
 import { SnowParticles } from '@/components/features/snow-particles';
 import { Counter } from '@/components/features/counter';
-import { InstagramFeed } from '@/components/features/instagram-feed';
+import { ParadeCta } from '@/components/features/parade-cta';
+import { HighlightAlbums } from '@/components/features/highlight-albums';
+import { HERO_BACKDROP_URL } from '@/lib/constants';
 import { WargameShowcase } from '@/components/features/wargame-showcase';
 
 async function getHomeData() {
@@ -47,11 +49,29 @@ export default async function Home() {
       <section className="relative flex min-h-[92vh] items-center justify-center overflow-hidden">
         {/* Background layers */}
         <div className="absolute inset-0 bg-gradient-polar" />
+        {/* Backdrop: imagem opcional (HERO_BACKDROP_URL em constants.ts); sem imagem, usa placeholder */}
+        {HERO_BACKDROP_URL ? (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url(${JSON.stringify(HERO_BACKDROP_URL)})` }}
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 opacity-40 [background-image:radial-gradient(circle_at_20%_20%,rgba(6,182,212,0.18),transparent_45%),radial-gradient(circle_at_80%_70%,rgba(37,99,235,0.18),transparent_50%)]"
+          />
+        )}
+        {/* Overlay navy: garante leitura do texto e contraste das partículas */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-b from-navy-950/80 via-navy-950/60 to-navy-950"
+        />
         <div className="absolute inset-0 bg-gradient-glow" />
         <SnowParticles />
 
         {/* Content */}
-        <Container className="relative z-10 text-center">
+        <Container className="relative z-10 py-16 text-center">
           <div className="animate-fade-in">
             <h1 className="font-display text-5xl font-bold tracking-tight text-white sm:text-6xl md:text-7xl lg:text-8xl">
               <span className="text-gradient">TROPAS</span>
@@ -66,7 +86,9 @@ export default async function Home() {
             </p>
           </div>
 
-          <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row animate-slide-up">
+          <ParadeCta />
+
+          <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row animate-slide-up">
             <Link href="/contato">
               <Button size="lg" rightIcon={<ArrowRight size={18} />}>
                 Junte-se a nós
@@ -261,14 +283,23 @@ export default async function Home() {
         </section>
       )}
 
-      {/* Instagram */}
+      {/* Destaques de eventos recentes (placeholders até as fotos reais) */}
       <section className="border-t border-navy-800 py-20">
         <Container>
-          <SectionTitle
-            title="Nosso Instagram"
-            subtitle="Acompanhe nossas atividades"
-          />
-          <InstagramFeed />
+          <div className="flex items-end justify-between mb-10">
+            <SectionTitle
+              title="Momentos Recentes"
+              subtitle="Destaques dos nossos últimos eventos"
+              align="left"
+              className="mb-0"
+            />
+            <Link href="/galeria" className="hidden sm:block">
+              <Button variant="ghost" rightIcon={<ArrowRight size={16} />}>
+                Ver galeria
+              </Button>
+            </Link>
+          </div>
+          <HighlightAlbums />
         </Container>
       </section>
 

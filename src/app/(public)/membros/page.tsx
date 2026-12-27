@@ -1218,7 +1218,7 @@ function EstatutoTab() {
         <div>
           <h3 className="font-semibold text-cyan-400">Art. 2 — Da Sede</h3>
           <p className="mt-2 text-sm text-polar-300 leading-relaxed">
-            A sede da associação está localizada na R. Mal. Deodoro, 2413 - Sobreloja 1, Centro, Curitiba/PR, CEP 80045-235.
+            A sede da associação está localizada na R. Mal. Deodoro, 2413 - Sobreloja 1, Alto da XV, Curitiba/PR, CEP 80045-235.
           </p>
         </div>
         <div>

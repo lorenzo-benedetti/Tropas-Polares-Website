@@ -14,6 +14,7 @@ import {
   Snowflake,
   ClipboardList,
   Trophy,
+  Flag,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -24,6 +25,7 @@ const ADMIN_NAV = [
   { label: 'Galeria', href: '/admin/galeria', icon: Image },
   { label: 'Membros', href: '/admin/membros', icon: Users },
   { label: 'Mensagens', href: '/admin/mensagens', icon: MessageSquare },
+  { label: 'Parade 2027', href: '/admin/parade', icon: Flag },
 ];
 
 export function AdminSidebar() {

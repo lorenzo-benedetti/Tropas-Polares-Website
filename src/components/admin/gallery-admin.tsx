@@ -4,7 +4,11 @@ import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, Select } from '@/components/ui';
 import { Upload, Trash2, Image as ImageIcon, FolderOpen } from 'lucide-react';
-import { GALLERY_CATEGORIES } from '@/lib/constants';
+import {
+  GALLERY_CATEGORIES,
+  DEFAULT_GALLERY_CATEGORY,
+  normalizeGalleryCategory,
+} from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 interface GalleryImage {
@@ -25,13 +29,13 @@ export function GalleryAdmin({ initialImages }: GalleryAdminProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('geral');
+  const [category, setCategory] = useState<string>(DEFAULT_GALLERY_CATEGORY);
   const [filterCategory, setFilterCategory] = useState('all');
   const [error, setError] = useState('');
 
   const filteredImages = filterCategory === 'all'
     ? initialImages
-    : initialImages.filter((img) => img.category === filterCategory);
+    : initialImages.filter((img) => normalizeGalleryCategory(img.category) === filterCategory);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;

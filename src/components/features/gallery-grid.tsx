@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Lightbox } from './lightbox';
-import { GALLERY_CATEGORIES } from '@/lib/constants';
+import { GALLERY_CATEGORIES, normalizeGalleryCategory } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 interface GalleryImage {
@@ -21,7 +21,10 @@ export function GalleryGrid({ images }: GalleryGridProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
 
-  const filtered = filter === 'all' ? images : images.filter((img) => img.category === filter);
+  const filtered =
+    filter === 'all'
+      ? images
+      : images.filter((img) => normalizeGalleryCategory(img.category) === filter);
 
   const openLightbox = (index: number) => {
     setLightboxIndex(index);
