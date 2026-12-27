@@ -138,7 +138,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         isPaid: anyFee,
         waitlistEnabled: event.waitlistEnabled,
         tracks: event.tracks.map((t) => ({ id: t.id, title: t.title, capacity: t.capacity })),
-        formFields: event.formFields.map((f) => ({ id: f.id, label: f.label })),
+        formFields: event.formFields.map((f) => ({ id: f.id, label: f.label, type: f.type })),
       },
       counts,
       registrations: registrations.map((r) => ({

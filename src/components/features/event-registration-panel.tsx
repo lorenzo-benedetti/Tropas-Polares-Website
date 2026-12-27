@@ -6,11 +6,12 @@ import { signOut } from 'next-auth/react';
 import { CheckCircle, Clock, Send, Copy, Check } from 'lucide-react';
 import { Badge, Button, Input, Textarea } from '@/components/ui';
 import { GoogleSignInButton } from '@/components/features/google-signin-button';
+import { ImageAnswerInput } from '@/components/features/image-answer-input';
 import { cn } from '@/lib/utils';
 
 type WindowState = 'disabled' | 'upcoming' | 'open' | 'closed';
 type Status = 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'WAITLIST' | 'CANCELLED' | 'REMOVED';
-type FieldType = 'RADIO' | 'CHECKBOXES' | 'SELECT' | 'SHORT_TEXT' | 'LONG_TEXT' | 'NUMBER' | 'ACCEPT';
+type FieldType = 'RADIO' | 'CHECKBOXES' | 'SELECT' | 'SHORT_TEXT' | 'LONG_TEXT' | 'NUMBER' | 'ACCEPT' | 'IMAGES';
 type Answer = string | string[] | boolean;
 
 export interface PanelTrack {
@@ -327,7 +328,7 @@ export function EventRegistrationPanel(props: Props) {
                   <Input id={`phone-${track.id}`} type="tel" label="Celular (WhatsApp) *" placeholder="(41) 99999-9999" value={phone} onChange={(e) => setPhone(e.target.value)} required />
                 </div>
                 {fieldsFor(track.id).map((f) => (
-                  <FieldInput key={f.id} field={f} value={answers[f.id]} onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))} />
+                  <FieldInput key={f.id} field={f} value={answers[f.id]} onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))} uploadUrl={`/api/events/${props.eventSlug}/register/upload`} />
                 ))}
                 {error && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">{error}</div>}
                 <div className="flex flex-wrap items-center gap-3">
@@ -366,7 +367,7 @@ function CodeBox({ code }: { code: string }) {
   );
 }
 
-function FieldInput({ field, value, onChange }: { field: PanelField; value: Answer | undefined; onChange: (v: Answer) => void }) {
+function FieldInput({ field, value, onChange, uploadUrl }: { field: PanelField; value: Answer | undefined; onChange: (v: Answer) => void; uploadUrl: string }) {
   const label = `${field.label}${field.required && field.type !== 'ACCEPT' ? ' *' : ''}`;
   const help = field.helpText ? <p className="mt-1 text-xs text-polar-500">{field.helpText}</p> : null;
 
@@ -420,6 +421,17 @@ function FieldInput({ field, value, onChange }: { field: PanelField; value: Answ
         </fieldset>
       );
     }
+    case 'IMAGES':
+      return (
+        <ImageAnswerInput
+          id={`f-${field.id}`}
+          label={label}
+          helpText={field.helpText}
+          value={Array.isArray(value) ? value : []}
+          onChange={onChange}
+          uploadUrl={uploadUrl}
+        />
+      );
     case 'ACCEPT':
       return (
         <div>

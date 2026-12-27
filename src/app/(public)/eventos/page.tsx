@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
 import { Container, SectionTitle, Badge } from '@/components/ui';
 import { EventCard } from '@/components/features/event-card';
+import { groupSeries } from '@/lib/event-series';
 
 export const metadata = {
   title: 'Eventos',
@@ -19,11 +20,12 @@ async function getEvents() {
       prisma.event.findMany({
         where: { published: true, date: { lt: now } },
         orderBy: { date: 'desc' },
-        take: 6,
+        take: 60,
         include: { _count: { select: { registrations: { where: { status: { in: ['PENDING', 'CONFIRMED'] } } } } } },
       }),
     ]);
-    return { upcoming, past };
+    // Recorrentes aparecem uma vez só (próxima data / última realizada)
+    return { upcoming: groupSeries(upcoming), past: groupSeries(past).slice(0, 6) };
   } catch {
     return { upcoming: [], past: [] };
   }
@@ -46,10 +48,13 @@ export default async function EventosPage() {
             <div className="mb-4 flex items-center gap-2">
               <Badge variant="success" size="md">Próximos</Badge>
               <span className="text-sm text-polar-400">{upcoming.length} evento(s)</span>
+              {upcoming.some((g) => g.label) && (
+                <span className="text-xs text-polar-500">· eventos recorrentes aparecem uma vez, com a próxima data</span>
+              )}
             </div>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {upcoming.map((event) => (
-                <EventCard key={event.id} event={event} />
+              {upcoming.map((g) => (
+                <EventCard key={g.key} event={g.first} recurrenceLabel={g.label} moreDates={g.items.length - 1} />
               ))}
             </div>
           </>
@@ -69,8 +74,8 @@ export default async function EventosPage() {
               <Badge variant="default" size="md">Eventos Passados</Badge>
             </div>
             <div className="grid grid-cols-1 gap-6 opacity-80 sm:grid-cols-2 lg:grid-cols-3">
-              {past.map((event) => (
-                <EventCard key={event.id} event={event} isPast />
+              {past.map((g) => (
+                <EventCard key={g.key} event={g.first} recurrenceLabel={g.label} isPast />
               ))}
             </div>
           </div>

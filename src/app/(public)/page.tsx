@@ -3,6 +3,7 @@ import { ArrowRight, Users, Calendar, Palette, Sword, MapPin, Clock } from 'luci
 import { prisma } from '@/lib/db';
 import { Container, SectionTitle, Button } from '@/components/ui';
 import { EventCard } from '@/components/features/event-card';
+import { groupSeries } from '@/lib/event-series';
 import { PostCard } from '@/components/features/post-card';
 import { SnowParticles } from '@/components/features/snow-particles';
 import { Counter } from '@/components/features/counter';
@@ -20,7 +21,8 @@ async function getHomeData() {
       prisma.event.findMany({
         where: { published: true, date: { gte: now } },
         orderBy: { date: 'asc' },
-        take: 3,
+        // Busca mais e agrupa: evento recorrente aparece uma vez (próxima data)
+        take: 40,
         include: { _count: { select: { registrations: { where: { status: { in: ['PENDING', 'CONFIRMED'] } } } } } },
       }),
       prisma.post.findMany({
@@ -36,7 +38,7 @@ async function getHomeData() {
         include: { leader: { select: { name: true } }, _count: { select: { players: { where: { approved: true } } } } },
       }),
     ]);
-    return { events, posts, campaigns };
+    return { events: groupSeries(events).slice(0, 3), posts, campaigns };
   } catch {
     return { events: [], posts: [], campaigns: [] };
   }
@@ -214,8 +216,8 @@ export default async function Home() {
               </Link>
             </div>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {events.map((event) => (
-                <EventCard key={event.id} event={event} />
+              {events.map((g) => (
+                <EventCard key={g.key} event={g.first} recurrenceLabel={g.label} moreDates={g.items.length - 1} />
               ))}
             </div>
             <div className="mt-6 text-center sm:hidden">
