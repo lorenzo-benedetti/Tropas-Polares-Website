@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Calendar, MapPin, Repeat, Users } from 'lucide-react';
 import { Badge } from '@/components/ui';
-import { formatDate } from '@/lib/utils';
+import { displayTimeZone, formatDate } from '@/lib/utils';
 
 interface EventCardProps {
   event: {
@@ -30,8 +30,9 @@ export function EventCard({ event, isPast = false, recurrenceLabel, moreDates = 
     : null;
 
   const eventDate = new Date(event.date);
-  const day = eventDate.getDate().toString().padStart(2, '0');
-  const month = eventDate.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+  const timeZone = displayTimeZone(eventDate);
+  const day = eventDate.toLocaleDateString('pt-BR', { day: '2-digit', timeZone });
+  const month = eventDate.toLocaleDateString('pt-BR', { month: 'short', timeZone }).replace('.', '');
 
   return (
     <Link href={`/eventos/${event.slug}`} className="group block">

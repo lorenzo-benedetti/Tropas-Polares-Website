@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Plus, Repeat } from 'lucide-react';
 import { prisma } from '@/lib/db';
 import { Button, Badge } from '@/components/ui';
-import { formatDate } from '@/lib/utils';
+import { formatDate, startOfTodayBrt } from '@/lib/utils';
 import { EventActions } from '@/components/admin/event-actions';
 import { ACTIVE_STATUSES } from '@/lib/event-registration';
 import { isParade2027Migrated } from '@/lib/migrations/parade-2027';
@@ -31,12 +31,6 @@ async function getParadeMigration() {
   } catch {
     return null;
   }
-}
-
-/** Início do dia de hoje (datas de evento ficam gravadas em 00:00 UTC do dia). */
-function startOfTodayUtc(): Date {
-  const brt = new Date(Date.now() - 3 * 3600_000);
-  return new Date(Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate()));
 }
 
 function StatusBadge({ event }: { event: EventRow }) {
@@ -148,7 +142,7 @@ function EventsTable({ groups, past }: { groups: SeriesGroup<EventRow>[]; past?:
 export default async function AdminEventosPage() {
   const [events, paradeMigration] = await Promise.all([getEvents(), getParadeMigration()]);
 
-  const today = startOfTodayUtc().getTime();
+  const today = startOfTodayBrt().getTime();
   // Próximos em ordem crescente (a próxima data primeiro); passados do mais recente para o mais antigo
   const upcoming = groupSeries(events.filter((e) => e.date.getTime() >= today));
   const past = groupSeries(events.filter((e) => e.date.getTime() < today).reverse());

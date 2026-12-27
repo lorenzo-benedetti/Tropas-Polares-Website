@@ -1,7 +1,7 @@
 import { Instagram, Facebook, MessageCircle, MapPin, Clock, Mail } from 'lucide-react';
 import { Container, SectionTitle } from '@/components/ui';
 import { ContactForm } from '@/components/features/contact-form';
-import { SITE_CONFIG } from '@/lib/constants';
+import { SITE_CONFIG, scheduleText } from '@/lib/constants';
 
 export const metadata = {
   title: 'Contato',
@@ -43,7 +43,7 @@ export default function ContatoPage() {
                   />
                   <ContactInfo
                     icon={<Clock size={18} className="text-cyan-400" />}
-                    text={`${SITE_CONFIG.schedule.day} a partir das ${SITE_CONFIG.schedule.time}`}
+                    text={scheduleText()}
                   />
                   <ContactInfo
                     icon={<Mail size={18} className="text-cyan-400" />}

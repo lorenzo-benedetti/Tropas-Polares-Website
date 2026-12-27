@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db';
 import { Container, SectionTitle, Badge } from '@/components/ui';
 import { EventCard } from '@/components/features/event-card';
 import { groupSeries } from '@/lib/event-series';
+import { startOfTodayBrt } from '@/lib/utils';
 
 export const metadata = {
   title: 'Eventos',
@@ -10,7 +11,8 @@ export const metadata = {
 
 async function getEvents() {
   try {
-    const now = new Date();
+    // Evento de hoje continua em "Próximos" até o fim do dia
+    const now = startOfTodayBrt();
     const [upcoming, past] = await Promise.all([
       prisma.event.findMany({
         where: { published: true, date: { gte: now } },

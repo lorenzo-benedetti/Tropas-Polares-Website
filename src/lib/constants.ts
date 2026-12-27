@@ -28,6 +28,15 @@ export const SITE_CONFIG = {
     'https://maps.google.com/maps?q=R.+Mal.+Deodoro,+2413+-+Alto+da+XV,+Curitiba+-+PR,+80045-235&t=&z=17&ie=UTF8&iwloc=&output=embed',
 } as const;
 
+/**
+ * Horário de funcionamento em texto. Só monta "Sábados a partir das 14h" quando
+ * `schedule.time` tem um horário de verdade; senão mostra um texto genérico.
+ */
+export function scheduleText(): string {
+  const { day, time } = SITE_CONFIG.schedule as { day: string; time: string };
+  return /\d/.test(time) ? `${day} a partir das ${time}` : 'Consulte a programação de eventos';
+}
+
 export type NavLink = {
   label: string;
   href: string;
@@ -105,33 +114,6 @@ export function galleryCategoryDbValues(category: GalleryCategoryValue): string[
  * Vazio = placeholder em gradiente.
  */
 export const HERO_BACKDROP_URL: string = process.env.NEXT_PUBLIC_HERO_BACKDROP_URL || '';
-
-/**
- * Destaques de fotos de eventos recentes na Home.
- * `image` vazio = placeholder. Aponte para um asset em /public ou URL da Galeria.
- */
-export type HighlightAlbum = {
-  title: string;
-  /** Categoria ou data/formato exibido acima do título */
-  subtitle: string;
-  /** Texto curto opcional abaixo do título */
-  description?: string;
-  image: string;
-  href: string;
-};
-
-export const HIGHLIGHT_ALBUMS: HighlightAlbum[] = [
-  { title: 'Workshop Warhammer 40k', subtitle: 'Workshops', image: '', href: '/galeria' },
-  { title: 'Encontro de Pintura', subtitle: 'Pintura & Hobby', image: '', href: '/galeria' },
-  {
-    title: 'GT Polar 2027 — Warhammer 40K',
-    subtitle: '23 e 24 de Janeiro de 2027 · Invitational (32 convidados)',
-    description:
-      'O grande torneio anual de Warhammer 40K da Tropas Polares em Curitiba. Vagas exclusivas por convite da organização — acompanhe a cobertura e visitação.',
-    image: '',
-    href: '/wargames',
-  },
-];
 
 export const CONTACT_TYPES = [
   { value: 'membro', label: 'Quero ser membro' },

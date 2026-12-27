@@ -4,22 +4,22 @@ import { prisma } from '@/lib/db';
 import { Container, SectionTitle, Button } from '@/components/ui';
 import { EventCard } from '@/components/features/event-card';
 import { groupSeries } from '@/lib/event-series';
+import { startOfTodayBrt } from '@/lib/utils';
 import { PostCard } from '@/components/features/post-card';
 import { SnowParticles } from '@/components/features/snow-particles';
 import { Counter } from '@/components/features/counter';
 import { HighlightCta, type HighlightCtaProps } from '@/components/features/highlight-cta';
 import { formatBrt, registrationWindow } from '@/lib/event-registration';
 import { formatDate } from '@/lib/utils';
-import { HighlightAlbums } from '@/components/features/highlight-albums';
+import { HighlightAlbums, type HighlightAlbum } from '@/components/features/highlight-albums';
 import { HERO_BACKDROP_URL } from '@/lib/constants';
 import { WargameShowcase } from '@/components/features/wargame-showcase';
 
 async function getHomeData() {
   try {
-    const now = new Date();
     const [events, posts, campaigns] = await Promise.all([
       prisma.event.findMany({
-        where: { published: true, date: { gte: now } },
+        where: { published: true, date: { gte: startOfTodayBrt() } },
         orderBy: { date: 'asc' },
         // Busca mais e agrupa: evento recorrente aparece uma vez (próxima data)
         take: 40,
@@ -80,8 +80,47 @@ async function getHighlight(): Promise<HighlightCtaProps | null> {
   }
 }
 
+/**
+ * "Momentos Recentes": os 3 últimos eventos já realizados (série recorrente conta uma vez).
+ * Foto: uma imagem da Galeria ligada ao evento; senão a capa do evento; senão placeholder.
+ */
+async function getRecentMoments(): Promise<HighlightAlbum[]> {
+  try {
+    const past = await prisma.event.findMany({
+      where: { published: true, cancelledAt: null, date: { lt: startOfTodayBrt() } },
+      orderBy: { date: 'desc' },
+      take: 40,
+      select: { id: true, title: true, slug: true, date: true, recurrence: true, recurrenceDay: true, coverImage: true, description: true },
+    });
+    const groups = groupSeries(past).slice(0, 3);
+    if (groups.length === 0) return [];
+
+    const ids = groups.flatMap((g) => g.items.map((e) => e.id));
+    const photos = await prisma.galleryImage.findMany({
+      where: { eventId: { in: ids } },
+      orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
+      select: { eventId: true, url: true },
+    });
+
+    return groups.map((g) => {
+      const e = g.first;
+      const photo = g.items.map((i) => photos.find((p) => p.eventId === i.id)?.url).find(Boolean);
+      return {
+        key: g.key,
+        title: e.title,
+        subtitle: g.label ? `${g.label} · última em ${formatDate(e.date)}` : formatDate(e.date),
+        description: e.description.length > 160 ? `${e.description.slice(0, 157)}...` : e.description,
+        image: photo ?? e.coverImage ?? null,
+        href: `/eventos/${e.slug}`,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
 export default async function Home() {
-  const [{ events, posts, campaigns }, highlight] = await Promise.all([getHomeData(), getHighlight()]);
+  const [{ events, posts, campaigns }, highlight, moments] = await Promise.all([getHomeData(), getHighlight(), getRecentMoments()]);
 
   return (
     <>
@@ -323,7 +362,8 @@ export default async function Home() {
         </section>
       )}
 
-      {/* Destaques de eventos recentes (placeholders até as fotos reais) */}
+      {/* Momentos Recentes: ultimos eventos realizados (do banco). Sem eventos passados, a secao some. */}
+      {moments.length > 0 && (
       <section className="border-t border-navy-800 py-20">
         <Container>
           <div className="flex items-end justify-between mb-10">
@@ -339,9 +379,10 @@ export default async function Home() {
               </Button>
             </Link>
           </div>
-          <HighlightAlbums />
+          <HighlightAlbums albums={moments} />
         </Container>
       </section>
+      )}
 
       {/* Final CTA */}
       <section className="relative overflow-hidden py-20">

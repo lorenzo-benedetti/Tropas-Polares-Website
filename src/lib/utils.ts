@@ -25,10 +25,12 @@ export function slugify(text: string): string {
  * Format a date to Brazilian locale
  */
 export function formatDate(date: Date | string): string {
-  return new Date(date).toLocaleDateString('pt-BR', {
+  const d = new Date(date);
+  return d.toLocaleDateString('pt-BR', {
     day: '2-digit',
     month: 'long',
     year: 'numeric',
+    timeZone: displayTimeZone(d),
   });
 }
 
@@ -36,10 +38,43 @@ export function formatDate(date: Date | string): string {
  * Format a date to short format (DD/MM)
  */
 export function formatDateShort(date: Date | string): string {
-  return new Date(date).toLocaleDateString('pt-BR', {
+  const d = new Date(date);
+  return d.toLocaleDateString('pt-BR', {
     day: '2-digit',
     month: '2-digit',
+    timeZone: displayTimeZone(d),
   });
+}
+
+/**
+ * Datas de calendário (dia do evento, abertura de campanha) são gravadas sem horário:
+ * 00:00 UTC (registros antigos) ou 12:00 UTC (novos). Mostradas em America/Sao_Paulo,
+ * as de 00:00 UTC voltariam para o dia anterior (21:00 de ontem). Por isso, datas de
+ * calendário são exibidas em UTC e momentos de verdade (createdAt...) em Brasília.
+ */
+export function isCalendarDate(d: Date): boolean {
+  return (
+    d.getUTCMinutes() === 0 &&
+    d.getUTCSeconds() === 0 &&
+    d.getUTCMilliseconds() === 0 &&
+    (d.getUTCHours() === 0 || d.getUTCHours() === 12)
+  );
+}
+
+export function displayTimeZone(d: Date): 'UTC' | 'America/Sao_Paulo' {
+  return isCalendarDate(d) ? 'UTC' : 'America/Sao_Paulo';
+}
+
+/** "YYYY-MM-DD" -> meio-dia UTC (mesmo dia em qualquer fuso de -11h a +11h). Outros formatos: Date normal. */
+export function parseCalendarDate(value: string | Date): Date {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(`${value}T12:00:00.000Z`);
+  return new Date(value);
+}
+
+/** Início do dia de hoje em Brasília, no formato das datas de calendário (00:00 UTC do dia). */
+export function startOfTodayBrt(): Date {
+  const brt = new Date(Date.now() - 3 * 3600_000);
+  return new Date(Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate()));
 }
 
 /**
