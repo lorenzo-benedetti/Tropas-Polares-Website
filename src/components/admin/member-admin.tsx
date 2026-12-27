@@ -148,7 +148,7 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Nome</th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Email</th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Telefone</th>
-                <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Cargo</th>
+                <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400" title="Apenas identificação, sem permissões extras">Cargo <span className="normal-case text-polar-500">(só identificação)</span></th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Status</th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Desde</th>
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Ações</th>
@@ -162,6 +162,7 @@ export function MemberAdmin({ initialMembers }: MemberAdminProps) {
                   <td className="px-4 py-3 text-sm text-polar-300">{member.phone || '—'}</td>
                   <td className="px-4 py-3">
                     <select
+                      title="Cargo é só identificação: não dá permissões extras"
                       value={member.role}
                       onChange={(e) => changeRole(member.id, e.target.value)}
                       className="rounded border border-navy-700 bg-navy-900 px-2 py-1 text-xs text-white focus:border-cyan-500 focus:outline-none"

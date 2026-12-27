@@ -73,16 +73,10 @@ export async function PATCH(
     // Check authorization: leader (via cookie) or admin (via NextAuth)
     let authorized = false;
 
-    // Try member auth (leader of this campaign OR any leader role)
+    // Member auth: somente o líder desta campanha (cargos são apenas identificação)
     const memberAuth = await requireMemberAuth(request);
-    if (memberAuth.authenticated) {
-      if (campaign.leaderId === memberAuth.member.id) {
-        authorized = true;
-      }
-      // Also allow any member with LIDER_CAMPANHA role to manage campaigns they participate in
-      if (memberAuth.member.role === 'LIDER_CAMPANHA') {
-        authorized = true;
-      }
+    if (memberAuth.authenticated && campaign.leaderId === memberAuth.member.id) {
+      authorized = true;
     }
 
     // Try admin auth
