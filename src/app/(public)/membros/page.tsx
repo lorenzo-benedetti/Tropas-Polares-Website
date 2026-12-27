@@ -18,7 +18,7 @@ export default function MembrosAreaPage() {
   const router = useRouter();
   const [member, setMember] = useState<MemberInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'home' | 'photos' | 'events' | 'manage-events' | 'campaigns' | 'my-campaigns' | 'finances' | 'estatuto' | 'settings'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'photos' | 'events' | 'manage-events' | 'campaigns' | 'my-campaigns' | 'estatuto' | 'settings'>('home');
 
   useEffect(() => {
     // Sessão Google: o servidor confirma se o e-mail é de um membro ativo
@@ -110,9 +110,6 @@ export default function MembrosAreaPage() {
           <TabButton active={activeTab === 'my-campaigns'} onClick={() => setActiveTab('my-campaigns')} icon={<Trophy size={14} />}>
             Minhas Campanhas
           </TabButton>
-          <TabButton active={activeTab === 'finances'} onClick={() => setActiveTab('finances')}>
-            Finanças
-          </TabButton>
           <TabButton active={activeTab === 'estatuto'} onClick={() => setActiveTab('estatuto')}>
             Estatuto
           </TabButton>
@@ -128,7 +125,6 @@ export default function MembrosAreaPage() {
         {activeTab === 'manage-events' && member.role === 'COMISSAO_EVENTOS' && <ManageEventsTab />}
         {activeTab === 'campaigns' && member.role === 'LIDER_CAMPANHA' && <CampaignsTab />}
         {activeTab === 'my-campaigns' && <MyCampaignsTab memberId={member.id} />}
-        {activeTab === 'finances' && <FinancesTab />}
         {activeTab === 'estatuto' && <EstatutoTab />}
         {activeTab === 'settings' && <SettingsTab email={member.email} />}
       </Container>
@@ -1079,105 +1075,6 @@ function MyCampaignsTab({ memberId }: { memberId: string }) {
       {myCampaigns.length === 0 && available.length === 0 && (
         <div className="rounded-xl border border-navy-800 bg-navy-900/30 p-8 text-center text-polar-400">
           Nenhuma campanha disponível no momento.
-        </div>
-      )}
-    </div>
-  );
-}
-
-// Finances tab (members only)
-function FinancesTab() {
-  const [data, setData] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    fetch('/api/finances')
-      .then(res => res.json())
-      .then(d => { setData(d); setIsLoading(false); })
-      .catch(() => setIsLoading(false));
-  }, []);
-
-  if (isLoading) return <p className="text-polar-400">Carregando...</p>;
-  if (!data) return <p className="text-red-400">Erro ao carregar finanças</p>;
-
-  const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold text-white">Finanças do Clube</h2>
-        <p className="mt-1 text-sm text-polar-400">Transparência financeira — ano {data.summary?.year || new Date().getFullYear()}</p>
-      </div>
-
-      {/* Summary cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-center">
-          <p className="text-2xl font-bold text-emerald-400">R$ {(data.summary?.income || 0).toFixed(2)}</p>
-          <p className="text-xs text-polar-400">Receitas</p>
-        </div>
-        <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-center">
-          <p className="text-2xl font-bold text-red-400">R$ {(data.summary?.expenses || 0).toFixed(2)}</p>
-          <p className="text-xs text-polar-400">Despesas</p>
-        </div>
-        <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-4 text-center">
-          <p className={`text-2xl font-bold ${(data.summary?.balance || 0) >= 0 ? 'text-cyan-400' : 'text-red-400'}`}>
-            R$ {(data.summary?.balance || 0).toFixed(2)}
-          </p>
-          <p className="text-xs text-polar-400">Saldo</p>
-        </div>
-      </div>
-
-      {/* Monthly bar chart (simple CSS) */}
-      {data.monthly && (
-        <div className="rounded-xl border border-navy-800 bg-navy-900/50 p-5">
-          <h3 className="mb-4 text-sm font-semibold text-white">Resumo Mensal</h3>
-          <div className="flex items-end gap-1 h-32">
-            {months.map((m, i) => {
-              const monthData = data.monthly[i + 1] || { income: 0, expense: 0 };
-              const maxVal = Math.max(...Object.values(data.monthly).flatMap((v: any) => [v.income, v.expense])) || 1;
-              const incH = (monthData.income / maxVal) * 100;
-              const expH = (monthData.expense / maxVal) * 100;
-              return (
-                <div key={m} className="flex-1 flex flex-col items-center gap-0.5">
-                  <div className="w-full flex gap-0.5 items-end justify-center" style={{ height: '100px' }}>
-                    <div className="w-2 bg-emerald-500/60 rounded-t" style={{ height: `${incH}%`, minHeight: monthData.income > 0 ? '4px' : '0' }} />
-                    <div className="w-2 bg-red-500/60 rounded-t" style={{ height: `${expH}%`, minHeight: monthData.expense > 0 ? '4px' : '0' }} />
-                  </div>
-                  <span className="text-[9px] text-polar-500">{m}</span>
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-3 flex justify-center gap-4 text-xs">
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-emerald-500/60" /> Receitas</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-red-500/60" /> Despesas</span>
-          </div>
-        </div>
-      )}
-
-      {/* Transaction list */}
-      {data.finances?.length > 0 && (
-        <div className="rounded-xl border border-navy-800 bg-navy-900/50 p-5">
-          <h3 className="mb-3 text-sm font-semibold text-white">Lançamentos</h3>
-          <div className="space-y-2 max-h-64 overflow-y-auto">
-            {data.finances.map((f: any) => (
-              <div key={f.id} className="flex items-center justify-between rounded-lg bg-navy-900/30 px-3 py-2">
-                <div>
-                  <p className="text-sm text-white">{f.description}</p>
-                  <p className="text-xs text-polar-500">{f.category} • {months[f.month - 1]}/{f.year}</p>
-                </div>
-                <span className={`text-sm font-medium ${f.type === 'INCOME' ? 'text-emerald-400' : 'text-red-400'}`}>
-                  {f.type === 'INCOME' ? '+' : '-'} R$ {f.amount.toFixed(2)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {(!data.finances || data.finances.length === 0) && (
-        <div className="rounded-xl border border-navy-800 bg-navy-900/30 p-8 text-center text-polar-400">
-          Nenhum lançamento financeiro registrado ainda
         </div>
       )}
     </div>

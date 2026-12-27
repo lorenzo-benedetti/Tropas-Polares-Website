@@ -1,22 +1,16 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
-import { requireMemberAuth } from '@/lib/member-auth';
 import { revalidatePath } from 'next/cache';
 
 /**
  * GET /api/finances
- * Member only: view club finances
+ * Admin only: view club finances (removido da área dos membros)
  */
 export async function GET(request: NextRequest) {
   try {
-    // Check member auth (via cookie or header)
-    const memberAuth = await requireMemberAuth(request);
     const adminAuth = await requireAuth();
-
-    if (!memberAuth.authenticated && !adminAuth.authenticated) {
-      return apiError('Acesso restrito a membros do clube', 401);
-    }
+    if (!adminAuth.authenticated) return adminAuth.response;
 
     const { searchParams } = new URL(request.url);
     const year = searchParams.get('year') ? parseInt(searchParams.get('year')!) : new Date().getFullYear();

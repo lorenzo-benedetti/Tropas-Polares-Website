@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Button, Input } from '@/components/ui';
-import { Trash2, Shield, ShieldAlert, Plus, X } from 'lucide-react';
+import { Trash2, Shield, ShieldAlert, Plus, X, KeyRound } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 
 interface Admin {
@@ -12,20 +12,27 @@ interface Admin {
   email: string;
   role: string;
   createdAt: Date;
+  totpEnabledAt?: Date | null;
 }
 
 interface AdminListProps {
   admins: Admin[];
   isChiefAdmin: boolean;
   currentUserEmail: string;
+  /** E-mails de administradores chefes (protegidos contra remoção) */
+  chiefEmails?: string[];
 }
 
-export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListProps) {
+export function AdminList({
+  admins,
+  isChiefAdmin,
+  currentUserEmail,
+  chiefEmails = [],
+}: AdminListProps) {
   const router = useRouter();
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -38,7 +45,7 @@ export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListP
       const res = await fetch('/api/admin/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, role: 'ADMIN' }),
+        body: JSON.stringify({ name, email, role: 'ADMIN' }),
       });
 
       const data = await res.json();
@@ -46,7 +53,6 @@ export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListP
 
       setName('');
       setEmail('');
-      setPassword('');
       setShowForm(false);
       router.refresh();
     } catch (err: any) {
@@ -54,6 +60,18 @@ export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListP
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleReset2fa = async (id: string, name: string) => {
+    if (!confirm(`Redefinir o 2FA de ${name}? No próximo login ele precisará cadastrar o app autenticador de novo.`)) return;
+    const res = await fetch(`/api/admin/users/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'reset2fa' }),
+    });
+    const data = await res.json().catch(() => ({}));
+    alert(data.message || data.error || (res.ok ? '2FA redefinido' : 'Erro ao redefinir 2FA'));
+    router.refresh();
   };
 
   const handleDelete = async (id: string, name: string) => {
@@ -94,7 +112,9 @@ export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListP
           <div className="flex items-center justify-between mb-4 border-b border-navy-800 pb-3">
             <div>
               <h3 className="text-sm font-semibold text-white">Cadastrar Novo Administrador / Membro da Presidência</h3>
-              <p className="text-xs text-polar-400">Ele poderá fazer login no painel administrativo</p>
+              <p className="text-xs text-polar-400">
+                Ele entra no painel com esta conta Google e, no primeiro acesso, cadastra o app autenticador (2FA).
+              </p>
             </div>
             <button
               type="button"
@@ -111,7 +131,7 @@ export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListP
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
               id="admin-name"
               placeholder="Nome completo *"
@@ -122,17 +142,9 @@ export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListP
             <Input
               id="admin-email"
               type="email"
-              placeholder="Email de login *"
+              placeholder="E-mail Google *"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <Input
-              id="admin-password"
-              type="text"
-              placeholder="Senha de acesso (mín 6 dígitos) *"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
               required
             />
           </div>
@@ -160,6 +172,7 @@ export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListP
               <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Nome</th>
               <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Email</th>
               <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Cargo</th>
+              <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">2FA</th>
               <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Desde</th>
               {isChiefAdmin && (
                 <th className="px-4 py-3 text-xs font-medium uppercase text-polar-400">Ações</th>
@@ -168,7 +181,7 @@ export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListP
           </thead>
           <tbody className="divide-y divide-navy-800">
             {admins.map((admin) => {
-              const isChief = admin.email === 'admin@tropaspolares.com.br';
+              const isChief = chiefEmails.includes(admin.email.trim().toLowerCase());
               const isSelf = admin.email === currentUserEmail;
 
               return (
@@ -192,9 +205,26 @@ export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListP
                       <Badge variant="info">{admin.role}</Badge>
                     )}
                   </td>
+                  <td className="px-4 py-3">
+                    {admin.totpEnabledAt ? (
+                      <Badge variant="success">Ativo</Badge>
+                    ) : (
+                      <Badge variant="warning">Pendente</Badge>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-sm text-polar-400">{formatDate(admin.createdAt)}</td>
                   {isChiefAdmin && (
                     <td className="px-4 py-3">
+                      <div className="flex items-center gap-1">
+                      {admin.totpEnabledAt && (
+                        <button
+                          onClick={() => handleReset2fa(admin.id, admin.name)}
+                          className="rounded-lg p-2 text-polar-400 transition-colors hover:bg-amber-500/10 hover:text-amber-400"
+                          title="Redefinir 2FA (celular perdido ou trocado)"
+                        >
+                          <KeyRound size={15} />
+                        </button>
+                      )}
                       {!isChief && !isSelf && (
                         <button
                           onClick={() => handleDelete(admin.id, admin.name)}
@@ -204,6 +234,7 @@ export function AdminList({ admins, isChiefAdmin, currentUserEmail }: AdminListP
                           <Trash2 size={15} />
                         </button>
                       )}
+                      </div>
                     </td>
                   )}
                 </tr>

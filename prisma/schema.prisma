@@ -17,6 +17,11 @@ model User {
   email        String   @unique
   passwordHash String   @map("password_hash")
   role         Role     @default(ADMIN)
+  // Segundo fator (app autenticador). Segredo guardado criptografado.
+  totpSecret      String?   @map("totp_secret")
+  totpEnabledAt   DateTime? @map("totp_enabled_at")
+  totpFailedCount Int       @default(0) @map("totp_failed_count")
+  totpLockedUntil DateTime? @map("totp_locked_until")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 

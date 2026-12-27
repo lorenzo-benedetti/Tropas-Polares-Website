@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
-import { hash } from 'bcryptjs';
+import { isSuperAdminEmail } from '@/lib/admin-access';
 import { revalidatePath } from 'next/cache';
 
 /**
@@ -59,25 +59,44 @@ export async function PUT(
       return apiError('Acesso negado', 403);
     }
 
+    const body = await request.json();
+
+    // Redefinir o 2FA (celular perdido/trocado): só administradores principais
+    if (body?.action === 'reset2fa') {
+      if (!isSuperAdminEmail(auth.user?.email)) {
+        return apiError('Apenas um administrador principal pode redefinir o 2FA', 403);
+      }
+      const target = await prisma.user.update({
+        where: { id: params.id },
+        data: { totpSecret: null, totpEnabledAt: null, totpFailedCount: 0, totpLockedUntil: null },
+        select: { id: true, name: true, email: true },
+      });
+      await prisma.adminLog.create({
+        data: {
+          adminId: auth.user?.id || 'system',
+          adminName: auth.user?.name || 'Sistema',
+          action: 'UPDATE',
+          entity: 'User',
+          entityId: target.id,
+          details: JSON.stringify({ reset2fa: true, email: target.email }),
+        },
+      });
+      revalidatePath('/admin/membros');
+      return apiSuccess({ message: `2FA de ${target.name} redefinido. No próximo login ele cadastra o app de novo.` });
+    }
+
     // Cannot edit self role to non-admin
     if (params.id === auth.user?.id) {
       return apiError('Não é possível alterar sua própria permissão', 400);
     }
 
-    const body = await request.json();
-    const { name, email, password, role } = body;
+    const { name, email, role } = body;
 
-    // Build update data
-    const updateData: any = {};
-    if (name) updateData.name = name;
-    if (email) updateData.email = email;
-    if (password) {
-      if (password.length < 6) {
-        return apiError('Senha deve ter pelo menos 6 caracteres', 400);
-      }
-      updateData.passwordHash = await hash(password, 12);
-    }
-    if (role) updateData.role = role;
+    // Build update data (sem senha: o acesso é pelo Google + 2FA)
+    const updateData: { name?: string; email?: string; role?: 'ADMIN' | 'EDITOR' } = {};
+    if (typeof name === 'string' && name.trim()) updateData.name = name.trim();
+    if (typeof email === 'string' && email.trim()) updateData.email = email.trim().toLowerCase();
+    if (role === 'ADMIN' || role === 'EDITOR') updateData.role = role;
 
     const user = await prisma.user.update({
       where: { id: params.id },
@@ -128,8 +147,10 @@ export async function DELETE(
       return apiError('Acesso negado', 403);
     }
 
-    // Only chief admin can delete other admins
-    if (auth.user?.email !== 'admin@tropaspolares.com.br') {
+    // Only chief admins (administradores principais) can delete other admins
+    const isChief = (email?: string | null) => isSuperAdminEmail(email);
+
+    if (!isChief(auth.user?.email)) {
       return apiError('Apenas o administrador principal pode remover outros administradores', 403);
     }
 
@@ -140,7 +161,7 @@ export async function DELETE(
 
     // Cannot delete chief admin
     const targetUser = await prisma.user.findUnique({ where: { id: params.id } });
-    if (targetUser?.email === 'admin@tropaspolares.com.br') {
+    if (isChief(targetUser?.email)) {
       return apiError('Não é possível remover o administrador principal', 400);
     }
 
