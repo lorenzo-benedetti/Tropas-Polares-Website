@@ -10,9 +10,11 @@ import { logAudit, type AuditActor } from '@/lib/audit';
 import {
   ACTIVE_STATUSES,
   createDefaultTrack,
+  formatBrt,
   promoteFromWaitlist,
   registrationWindow,
   spotsLeft,
+  trackWindow,
 } from '@/lib/event-registration';
 
 export const dynamic = 'force-dynamic';
@@ -97,6 +99,16 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
     const track = data.trackId ? event.tracks.find((t) => t.id === data.trackId) : event.tracks[0];
     if (!track) return apiError('Modalidade de inscrição inválida', 400);
+
+    // Período próprio da modalidade
+    const tWindow = trackWindow(event, track);
+    if (tWindow === 'upcoming') {
+      return apiError(
+        `As inscrições de "${track.title}" abrem em ${track.registrationOpensAt ? formatBrt(track.registrationOpensAt) : 'breve'}.`,
+        403,
+      );
+    }
+    if (tWindow === 'closed') return apiError(`As inscrições de "${track.title}" foram encerradas.`, 403);
 
     if ((event.membersOnly || track.membersOnly) && !identity.member) {
       return apiError('Este evento é exclusivo para membros cadastrados.', 403);

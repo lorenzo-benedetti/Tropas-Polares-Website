@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { prisma } from '@/lib/db';
 import { Badge, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
-import { EventForm, toLocalInput } from '@/components/admin/event-form';
+import { EventForm } from '@/components/admin/event-form';
+import { toLocalInput } from '@/lib/datetime-brt';
 import { EventRegistrations } from '@/components/admin/event-registrations';
 import { AuditLogList } from '@/components/admin/audit-log-list';
 import { EventFormBuilder } from '@/components/admin/event-form-builder';
@@ -58,6 +59,9 @@ export default async function AdminEventoPage({
     registrationClosesAt: toLocalInput(event.registrationClosesAt),
     waitlistEnabled: event.waitlistEnabled,
     showParticipants: event.showParticipants,
+    highlightOnHome: event.highlightOnHome,
+    regulationText: event.regulationText || '',
+    regulationPdfUrl: event.regulationPdfUrl || '',
   };
 
   return (
@@ -81,6 +85,7 @@ export default async function AdminEventoPage({
               {event.membersOnly && <Badge variant="info">Só membros</Badge>}
               {event.isPaid && <Badge variant="warning">Com taxa</Badge>}
               <Badge variant="default">{event.showParticipants ? 'Lista pública' : 'Lista privada'}</Badge>
+              {event.highlightOnHome && <Badge variant="info">Banner na Home</Badge>}
             </div>
           </div>
           {event.published && (

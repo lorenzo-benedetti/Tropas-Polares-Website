@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, Textarea } from '@/components/ui';
 import { Save, ArrowLeft, Upload, Trash2, FileText, CheckCircle2 } from 'lucide-react';
+import { fromLocalInput } from '@/lib/datetime-brt';
 import Link from 'next/link';
 
 interface EventFormData {
@@ -29,15 +30,12 @@ interface EventFormData {
   registrationClosesAt: string; // datetime-local
   waitlistEnabled: boolean;
   showParticipants: boolean;
+  highlightOnHome: boolean;
+  regulationText: string;
+  regulationPdfUrl: string;
 }
 
-/** ISO (UTC) -> valor de <input type="datetime-local"> no fuso do navegador */
-export function toLocalInput(iso: string | Date | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+
 
 interface EventFormProps {
   initialData?: Partial<EventFormData> & { id?: string };
@@ -73,6 +71,9 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
     registrationClosesAt: initialData?.registrationClosesAt || '',
     waitlistEnabled: initialData?.waitlistEnabled ?? true,
     showParticipants: initialData?.showParticipants ?? false,
+    highlightOnHome: initialData?.highlightOnHome ?? false,
+    regulationText: initialData?.regulationText || '',
+    regulationPdfUrl: initialData?.regulationPdfUrl || '',
   });
 
   const handleChange = (
@@ -171,10 +172,13 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
         membersOnly: form.membersOnly,
         feeNote: form.isPaid ? form.feeNote || null : null,
         registrationEnabled: form.registrationEnabled,
-        registrationOpensAt: form.registrationOpensAt ? new Date(form.registrationOpensAt).toISOString() : null,
-        registrationClosesAt: form.registrationClosesAt ? new Date(form.registrationClosesAt).toISOString() : null,
+        registrationOpensAt: fromLocalInput(form.registrationOpensAt),
+        registrationClosesAt: fromLocalInput(form.registrationClosesAt),
         waitlistEnabled: form.waitlistEnabled,
         showParticipants: form.showParticipants,
+        highlightOnHome: form.highlightOnHome,
+        regulationText: form.regulationText || null,
+        regulationPdfUrl: form.regulationPdfUrl || null,
       };
 
       const url = isEditing
@@ -505,17 +509,43 @@ export function EventForm({ initialData, isEditing = false }: EventFormProps) {
             <label className="flex items-center gap-3 cursor-pointer">
               <input
                 type="checkbox"
-                name="featured"
-                checked={form.featured}
+                name="highlightOnHome"
+                checked={form.highlightOnHome}
                 onChange={handleChange}
                 className="h-4 w-4 rounded border-navy-700 bg-navy-900 text-cyan-500 focus:ring-cyan-500"
               />
               <span className="text-sm text-polar-200">
-                Destacar na página inicial
+                Banner de destaque no topo da Home
+                <span className="block text-xs text-polar-500">
+                  Só um evento por vez. Some sozinho quando as inscrições encerram ou o evento passa.
+                </span>
               </span>
             </label>
           </div>
         </div>
+      </div>
+
+      {/* Regulamento */}
+      <div className="space-y-3 rounded-lg border border-navy-800 bg-navy-900/30 p-4">
+        <p className="text-sm font-semibold text-white">Regulamento (opcional)</p>
+        <Input
+          id="regulationPdfUrl"
+          name="regulationPdfUrl"
+          label="Link do PDF do regulamento"
+          placeholder="https://... ou /docs/arquivo.pdf"
+          value={form.regulationPdfUrl}
+          onChange={handleChange}
+          helperText="Aparece como botão “Baixar PDF” na página do evento."
+        />
+        <Textarea
+          id="regulationText"
+          name="regulationText"
+          label="Texto do regulamento"
+          value={form.regulationText}
+          onChange={handleChange}
+          className="min-h-[220px] font-mono text-xs"
+          helperText="Formatação: ## Capítulo, ### Seção, **negrito**, - item de lista, tabelas com | coluna | coluna |. Aparece em “Ler regulamento”, com opção de imprimir."
+        />
       </div>
 
       {/* Actions */}

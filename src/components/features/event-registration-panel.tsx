@@ -21,6 +21,9 @@ export interface PanelTrack {
   isFull: boolean;
   requiresApproval: boolean;
   generateCode: boolean;
+  /** Período próprio da modalidade (dentro do período do evento) */
+  windowState: WindowState;
+  opensAtLabel: string | null;
 }
 
 export interface PanelField {
@@ -264,13 +267,22 @@ export function EventRegistrationPanel(props: Props) {
               </p>
             )}
 
-            {!reg && !blocked && !isOpen && (
+            {!reg && !blocked && track.windowState === 'upcoming' && (
+              <p className="flex items-center gap-2 text-sm text-amber-300">
+                <Clock size={14} /> Inscrições desta modalidade abrem em {track.opensAtLabel ?? 'breve'}.
+              </p>
+            )}
+            {!reg && !blocked && track.windowState === 'closed' && (
+              <p className="text-sm text-polar-400">As inscrições desta modalidade foram encerradas.</p>
+            )}
+
+            {!reg && !blocked && !isOpen && track.windowState === 'open' && (
               <Button type="button" size="sm" disabled={track.isFull && !props.waitlistEnabled} onClick={() => { setOpenTrack(track.id); setError(''); }}>
                 {track.isFull ? 'Entrar na lista de espera' : props.tracks.length > 1 ? 'Inscrever nesta modalidade' : 'Inscrever-se'}
               </Button>
             )}
 
-            {isOpen && !blocked && (
+            {isOpen && !blocked && track.windowState === 'open' && (
               <form onSubmit={(e) => void submit(e, track)} className="mt-2 space-y-3">
                 {track.isFull && (
                   <p className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-200">

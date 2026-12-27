@@ -85,7 +85,7 @@ export async function sendMemberWelcomeEmail(email: string, name: string) {
 
           <p>Para acessar a área de membros, <a href="${process.env.NEXTAUTH_URL || 'http://localhost:3030'}/membros/login">clique aqui</a> e escolha "Entrar com Google".</p>
 
-          <p>Você também usa essa mesma conta para se inscrever em eventos exclusivos de membros, como o Tropas Parade.</p>
+          <p>Você também usa essa mesma conta para se inscrever nos eventos do clube, inclusive os exclusivos de membros.</p>
 
           <p>Qualquer dúvida, entre em contato através do formulário de contato no site.</p>
           

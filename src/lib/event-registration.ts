@@ -34,6 +34,27 @@ export function registrationWindow(event: {
   return 'open';
 }
 
+/**
+ * Estado das inscrições de uma modalidade: vale primeiro o período do evento,
+ * e dentro dele o período próprio da modalidade (se houver).
+ */
+export function trackWindow(
+  event: Parameters<typeof registrationWindow>[0],
+  track: { registrationOpensAt: Date | null; registrationClosesAt: Date | null },
+): WindowState {
+  const base = registrationWindow(event);
+  if (base !== 'open') return base;
+  const now = Date.now();
+  if (track.registrationOpensAt && now < track.registrationOpensAt.getTime()) return 'upcoming';
+  if (track.registrationClosesAt && now > track.registrationClosesAt.getTime()) return 'closed';
+  return 'open';
+}
+
+/** Data/hora em Brasília, por extenso (para avisos). */
+export function formatBrt(date: Date): string {
+  return date.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'long', timeStyle: 'short' });
+}
+
 function endOfDay(date: Date): Date {
   const d = new Date(date);
   d.setUTCHours(23, 59, 59, 999);

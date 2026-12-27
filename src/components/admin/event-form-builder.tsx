@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
 import { Button, Input, Textarea } from '@/components/ui';
 import { FIELD_TYPES } from '@/lib/form-fields';
 import { cn } from '@/lib/utils';
+import { fromLocalInput, toLocalInput } from '@/lib/datetime-brt';
 
 type FieldType = (typeof FIELD_TYPES)[number]['value'];
 
@@ -16,6 +17,8 @@ interface Track {
   capacity: string; // vazio = ilimitado
   requiresApproval: boolean;
   generateCode: boolean;
+  opensAt: string; // datetime-local (Brasília), vazio = segue o evento
+  closesAt: string;
   registrations: number;
 }
 
@@ -57,10 +60,21 @@ export function EventFormBuilder({ eventId }: { eventId: string }) {
       return;
     }
     setTracks(
-      (data.tracks as Array<Omit<Track, 'capacity' | 'description'> & { capacity: number | null; description: string | null }>).map((t) => ({
+      (
+        data.tracks as Array<
+          Omit<Track, 'capacity' | 'description' | 'opensAt' | 'closesAt'> & {
+            capacity: number | null;
+            description: string | null;
+            registrationOpensAt: string | null;
+            registrationClosesAt: string | null;
+          }
+        >
+      ).map(({ registrationOpensAt, registrationClosesAt, ...t }) => ({
         ...t,
         description: t.description ?? '',
         capacity: t.capacity ? String(t.capacity) : '',
+        opensAt: toLocalInput(registrationOpensAt),
+        closesAt: toLocalInput(registrationClosesAt),
       })),
     );
     setFields(
@@ -106,7 +120,7 @@ export function EventFormBuilder({ eventId }: { eventId: string }) {
   const addTrack = () => {
     setTracks((list) => [
       ...list!,
-      { id: tempId(), title: '', description: '', membersOnly: false, capacity: '', requiresApproval: false, generateCode: false, registrations: 0 },
+      { id: tempId(), title: '', description: '', membersOnly: false, capacity: '', requiresApproval: false, generateCode: false, opensAt: '', closesAt: '', registrations: 0 },
     ]);
     setDirty(true);
   };
@@ -140,6 +154,8 @@ export function EventFormBuilder({ eventId }: { eventId: string }) {
           capacity: t.capacity ? parseInt(t.capacity, 10) : null,
           requiresApproval: t.requiresApproval,
           generateCode: t.generateCode,
+          registrationOpensAt: fromLocalInput(t.opensAt),
+          registrationClosesAt: fromLocalInput(t.closesAt),
         })),
         fields: fields.map((f) => ({
           id: f.id,
@@ -206,6 +222,9 @@ export function EventFormBuilder({ eventId }: { eventId: string }) {
                       <Trash2 size={15} />
                     </button>
                   </div>
+                  <Input id={`track-open-${t.id}`} type="datetime-local" label="Inscrições desta modalidade abrem em" value={t.opensAt} onChange={(e) => updateTrack(t.id, { opensAt: e.target.value })} helperText="Vazio = segue o evento" />
+                  <Input id={`track-close-${t.id}`} type="datetime-local" label="Encerram em" value={t.closesAt} onChange={(e) => updateTrack(t.id, { closesAt: e.target.value })} helperText="Vazio = segue o evento" />
+                  <div className="hidden md:block" />
                   <div className="md:col-span-3">
                     <Textarea id={`track-desc-${t.id}`} label="Descrição (aparece no card da modalidade)" value={t.description} onChange={(e) => updateTrack(t.id, { description: e.target.value })} className="min-h-[70px]" />
                   </div>

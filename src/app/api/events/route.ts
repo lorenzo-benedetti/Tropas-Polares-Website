@@ -83,7 +83,12 @@ export async function POST(request: NextRequest) {
     const base = eventDataFromInput(data);
     const actor = adminActor(auth.user);
 
-    const create = (extra: { slug: string; date: Date; featured: boolean }) =>
+    // Só um evento em destaque na Home por vez (ocorrências recorrentes não entram)
+    if (data.highlightOnHome) {
+      await prisma.event.updateMany({ where: { highlightOnHome: true }, data: { highlightOnHome: false } });
+    }
+
+    const create = (extra: { slug: string; date: Date; featured: boolean; highlightOnHome?: boolean }) =>
       prisma.event.create({
         data: {
           ...base,
@@ -114,7 +119,7 @@ export async function POST(request: NextRequest) {
         const nextDate = new Date(data.date);
         nextDate.setDate(nextDate.getDate() + interval * i);
         try {
-          const occ = await create({ slug: `${slug}-${i + 1}`, date: nextDate, featured: false });
+          const occ = await create({ slug: `${slug}-${i + 1}`, date: nextDate, featured: false, highlightOnHome: false });
           await logAudit({
             actor,
             action: 'EVENT_CREATE',
