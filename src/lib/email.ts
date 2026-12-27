@@ -23,6 +23,25 @@ export interface EmailResult {
   error?: string;
 }
 
+/** Remove espaços e aspas que às vezes vêm junto ao colar o valor na Vercel. */
+function cleanEnv(value: string | undefined): string {
+  return (value ?? '').trim().replace(/^["']+|["']+$/g, '').trim();
+}
+
+const EMAIL_RE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+
+/**
+ * Remetente seguro a partir de SMTP_FROM ("Nome <email>" ou só "email").
+ * Se o e-mail estiver mal escrito, usa o SMTP_USER (o Gmail exige isso de todo jeito).
+ */
+export function resolveFrom(raw: string | undefined, user: string): { name: string; address: string } {
+  const value = cleanEnv(raw);
+  const match = value.match(/^(.*?)<\s*([^<>\s]+)\s*>?\s*$/);
+  const name = cleanEnv(match ? match[1] : '') || 'Tropas Polares';
+  const candidate = cleanEnv(match ? match[2] : value);
+  return { name, address: EMAIL_RE.test(candidate) ? candidate : user };
+}
+
 export async function sendEmail({ to, subject, html, text }: EmailOptions): Promise<EmailResult> {
   try {
     // Sem SMTP: NÃO envia. Fica só no log do servidor, e quem chamou é avisado.
@@ -33,18 +52,22 @@ export async function sendEmail({ to, subject, html, text }: EmailOptions): Prom
 
     const nodemailer = require('nodemailer');
 
+    const user = cleanEnv(process.env.SMTP_USER);
     const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: parseInt(process.env.SMTP_PORT || '587'),
-      secure: process.env.SMTP_SECURE === 'true', // true for 465, false for other ports
+      host: cleanEnv(process.env.SMTP_HOST),
+      port: parseInt(cleanEnv(process.env.SMTP_PORT) || '587'),
+      secure: cleanEnv(process.env.SMTP_SECURE) === 'true', // true for 465, false for other ports
       auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
+        user,
+        // Senha de app do Google aparece com espaços ("abcd efgh ..."): remove
+        pass: cleanEnv(process.env.SMTP_PASS).replace(/\s+/g, ''),
       },
     });
 
     const result = await transporter.sendMail({
-      from: process.env.SMTP_FROM || 'noreply@tropaspolares.com.br',
+      from: resolveFrom(process.env.SMTP_FROM, user),
+      // Envelope (MAIL FROM) sempre com o e-mail da conta autenticada
+      envelope: { from: user, to },
       to,
       subject,
       html,
