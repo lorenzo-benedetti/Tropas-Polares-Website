@@ -2,26 +2,38 @@ import { withAuth } from 'next-auth/middleware';
 import { NextResponse } from 'next/server';
 
 /**
- * Protege /admin. Só tokens com `role` (administradores) entram.
- * - Admin por e-mail/senha, ou conta Google listada como administrador.
- * - Conta Google comum é levada ao login do admin com aviso de "sem permissão".
+ * Protege /admin:
+ * 1. Conta Google de administrador (token com `role`), e
+ * 2. Segundo fator confirmado (`mfa`), via /admin/2fa.
+ * Conta Google comum volta ao login do admin com aviso de "sem permissão".
  */
 export default withAuth(
   function middleware(req) {
     const token = req.nextauth.token;
+    const path = req.nextUrl.pathname;
+    const isLoginPage = path === '/admin/login';
+    const isMfaPage = path === '/admin/2fa';
     const isAdmin = Boolean(token?.role);
-    const isAdminRoute = req.nextUrl.pathname.startsWith('/admin');
-    const isLoginPage = req.nextUrl.pathname === '/admin/login';
+    const mfaDone = isAdmin && token?.mfa === true;
 
-    if (isAdminRoute && !isLoginPage && !isAdmin) {
+    if (isLoginPage) {
+      if (mfaDone) return NextResponse.redirect(new URL('/admin', req.url));
+      if (isAdmin) return NextResponse.redirect(new URL('/admin/2fa', req.url));
+      return NextResponse.next();
+    }
+
+    if (!isAdmin) {
       const url = new URL('/admin/login', req.url);
       if (token) url.searchParams.set('erro', 'sem-permissao');
       return NextResponse.redirect(url);
     }
 
-    // Admin já logado na página de login: vai para o painel
-    if (isLoginPage && isAdmin) {
-      return NextResponse.redirect(new URL('/admin', req.url));
+    if (isMfaPage) {
+      return mfaDone ? NextResponse.redirect(new URL('/admin', req.url)) : NextResponse.next();
+    }
+
+    if (!mfaDone) {
+      return NextResponse.redirect(new URL('/admin/2fa', req.url));
     }
 
     return NextResponse.next();

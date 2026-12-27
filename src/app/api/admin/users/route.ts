@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
 import { hash } from 'bcryptjs';
+import { randomBytes } from 'crypto';
 import { revalidatePath } from 'next/cache';
 
 /**
@@ -52,36 +53,31 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, email, password, role } = body;
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const role = body?.role === 'EDITOR' ? 'EDITOR' : 'ADMIN';
 
-    // Validation
-    if (!name || !email || !password) {
-      return apiError('Nome, email e senha são obrigatórios', 400);
-    }
-
-    if (password.length < 6) {
-      return apiError('Senha deve ter pelo menos 6 caracteres', 400);
+    // Validation (o acesso é pelo Google: não há senha)
+    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return apiError('Informe o nome e um e-mail Google válido', 400);
     }
 
     // Check if email already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
+    const existingUser = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
     });
 
     if (existingUser) {
-      return apiError('Email já cadastrado', 409);
+      return apiError('Este e-mail já é administrador', 409);
     }
 
-    // Hash password
-    const passwordHash = await hash(password, 12);
-
-    // Create user
+    // Create user (senha aleatória e nunca usada: login só pelo Google + 2FA)
     const user = await prisma.user.create({
       data: {
         name,
         email,
-        passwordHash,
-        role: role || 'ADMIN',
+        passwordHash: await hash(randomBytes(32).toString('hex'), 10),
+        role,
       },
     });
 

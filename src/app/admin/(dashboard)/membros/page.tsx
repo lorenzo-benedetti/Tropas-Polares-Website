@@ -33,6 +33,7 @@ async function getAdmins() {
         email: true,
         role: true,
         createdAt: true,
+        totpEnabledAt: true,
       },
     });
   } catch {
@@ -49,8 +50,8 @@ export default async function AdminMembrosPage() {
 
   const activeCount = members.filter((m) => m.active).length;
   const currentUserEmail = session?.user?.email || '';
-  // Admin chefe: admin@tropaspolares.com.br (seed) ou e-mails de ADMIN_GOOGLE_EMAILS
-  const chiefEmails = ['admin@tropaspolares.com.br', ...getSuperAdminEmails()];
+  // Administradores principais (fixos no código + ADMIN_GOOGLE_EMAILS)
+  const chiefEmails = getSuperAdminEmails();
   const isChiefAdmin = chiefEmails.includes(currentUserEmail.trim().toLowerCase());
 
   return (
