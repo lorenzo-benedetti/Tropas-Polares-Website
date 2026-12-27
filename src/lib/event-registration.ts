@@ -140,6 +140,20 @@ export async function sendRemovalEmail(to: string, name: string, eventTitle: str
   });
 }
 
+/** E-mail avisando que a inscrição foi recusada, com o motivo. */
+export async function sendRejectionEmail(to: string, name: string, eventTitle: string, reason: string) {
+  return sendEmail({
+    to,
+    subject: `Sua inscrição em "${eventTitle}" não foi aceita`,
+    html: emailLayout(
+      `Olá, ${escapeHtml(name)}.`,
+      `<p>Sua inscrição no evento <strong>${escapeHtml(eventTitle)}</strong> não foi aceita pela organização.</p>
+       <p><strong>Motivo:</strong> ${escapeHtml(reason)}</p>
+       <p>Se tiver dúvidas, responda pelo formulário de contato do site.</p>`,
+    ),
+  });
+}
+
 export function siteUrl(): string {
   return (process.env.NEXTAUTH_URL || 'https://tropas-polares.vercel.app').replace(/\/$/, '');
 }

@@ -69,7 +69,10 @@ export const eventRegistrationSchema = z.object({
 /** Ações do admin sobre uma inscrição. */
 export const registrationActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('confirm') }),
-  z.object({ action: z.literal('reject') }),
+  z.object({
+    action: z.literal('reject'),
+    reason: z.string().trim().min(5, 'Informe o motivo (mín. 5 caracteres)').max(500),
+  }),
   z.object({ action: z.literal('restore') }),
   z.object({ action: z.literal('promote') }),
   z.object({

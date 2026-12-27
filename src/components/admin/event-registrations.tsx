@@ -37,6 +37,7 @@ interface ApiData {
     formFields: { id: string; label: string }[];
   };
   counts: Record<Status, number>;
+  emailConfigured: boolean;
   registrations: Registration[];
 }
 
@@ -76,7 +77,9 @@ export function EventRegistrations({ eventId }: { eventId: string }) {
   const [debounced, setDebounced] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  // Janela de motivo: retirar do evento ou recusar a inscrição (ambos avisam por e-mail)
   const [removing, setRemoving] = useState<Registration | null>(null);
+  const [reasonMode, setReasonMode] = useState<'remove' | 'reject'>('remove');
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -120,11 +123,14 @@ export function EventRegistrations({ eventId }: { eventId: string }) {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || 'Erro ao atualizar');
-      if (body.action === 'remove') {
+      if (body.action === 'remove' || body.action === 'reject') {
+        const done = body.action === 'remove' ? 'retirado(a)' : 'recusado(a)';
         setNotice(
           json.emailSent
-            ? `${reg.name} foi retirado(a) e avisado(a) por e-mail.`
-            : `${reg.name} foi retirado(a), mas o e-mail não pôde ser enviado (SMTP não configurado?).`,
+            ? `${reg.name} foi ${done} e avisado(a) por e-mail.`
+            : json.emailNotConfigured
+              ? `${reg.name} foi ${done}, mas o e-mail NÃO foi enviado: o envio de e-mail não está configurado no site.`
+              : `${reg.name} foi ${done}, mas o e-mail NÃO foi enviado (${json.emailError || 'erro no envio'}).`,
         );
       } else if (okMessage) {
         setNotice(okMessage);
@@ -145,7 +151,7 @@ export function EventRegistrations({ eventId }: { eventId: string }) {
       alert('Informe o motivo (mín. 5 caracteres). Ele será enviado por e-mail à pessoa.');
       return;
     }
-    const ok = await act(removing, { action: 'remove', reason: reason.trim() });
+    const ok = await act(removing, { action: reasonMode, reason: reason.trim() });
     if (ok) {
       setRemoving(null);
       setReason('');
@@ -168,6 +174,13 @@ export function EventRegistrations({ eventId }: { eventId: string }) {
         <SummaryCard label="Aguardando" value={String(counts.PENDING)} />
         <SummaryCard label="Lista de espera" value={String(counts.WAITLIST)} hint={event.waitlistEnabled ? undefined : 'desativada'} />
       </div>
+
+      {!data.emailConfigured && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-300">
+          O envio de e-mail não está configurado (variáveis SMTP na Vercel). Avisos de retirada, recusa e vaga liberada
+          não estão sendo enviados.
+        </div>
+      )}
 
       {notice && (
         <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">{notice}</div>
@@ -277,14 +290,14 @@ export function EventRegistrations({ eventId }: { eventId: string }) {
                     {reg.status === 'PENDING' && (
                       <>
                         <ActionButton busy={busy} onClick={() => void act(reg, { action: 'confirm' })} icon={<Check size={14} />} label="Confirmar" tone="success" />
-                        <ActionButton busy={busy} onClick={() => void act(reg, { action: 'reject' })} icon={<X size={14} />} label="Recusar" tone="danger" />
+                        <ActionButton busy={busy} onClick={() => { setReasonMode('reject'); setRemoving(reg); setReason(''); }} icon={<X size={14} />} label="Recusar" tone="danger" />
                       </>
                     )}
                     {reg.status === 'WAITLIST' && (
                       <ActionButton busy={busy} onClick={() => void act(reg, { action: 'promote' })} icon={<ArrowUpCircle size={14} />} label="Liberar vaga" tone="success" />
                     )}
                     {['PENDING', 'CONFIRMED', 'WAITLIST'].includes(reg.status) && (
-                      <ActionButton busy={busy} onClick={() => { setRemoving(reg); setReason(''); }} icon={<UserMinus size={14} />} label="Retirar" tone="danger" />
+                      <ActionButton busy={busy} onClick={() => { setReasonMode('remove'); setRemoving(reg); setReason(''); }} icon={<UserMinus size={14} />} label="Retirar" tone="danger" />
                     )}
                     {['REMOVED', 'REJECTED', 'CANCELLED'].includes(reg.status) && (
                       <ActionButton busy={busy} onClick={() => void act(reg, { action: 'restore' }, `Inscrição de ${reg.name} reativada.`)} icon={<RotateCcw size={14} />} label="Reativar" />
@@ -315,7 +328,7 @@ export function EventRegistrations({ eventId }: { eventId: string }) {
                     ))}
                     {reg.removedReason && (
                       <p className="text-red-300">
-                        Retirado por {reg.removedBy} em {reg.removedAt ? fmt(reg.removedAt) : '-'}: {reg.removedReason}
+                        {reg.status === 'REJECTED' ? 'Recusado' : 'Retirado'} por {reg.removedBy} em {reg.removedAt ? fmt(reg.removedAt) : '-'}: {reg.removedReason}
                       </p>
                     )}
                   </div>
@@ -326,12 +339,18 @@ export function EventRegistrations({ eventId }: { eventId: string }) {
         </div>
       )}
 
-      {/* Retirar com motivo */}
-      <Modal isOpen={Boolean(removing)} onClose={() => setRemoving(null)} title="Retirar do evento">
+      {/* Retirar / recusar com motivo */}
+      <Modal
+        isOpen={Boolean(removing)}
+        onClose={() => setRemoving(null)}
+        title={reasonMode === 'remove' ? 'Retirar do evento' : 'Recusar inscrição'}
+      >
         {removing && (
           <div className="space-y-4">
             <p className="text-sm text-polar-300">
-              Retirar <strong className="text-white">{removing.name}</strong> ({removing.email}) de{' '}
+              {reasonMode === 'remove' ? 'Retirar' : 'Recusar a inscrição de'}{' '}
+              <strong className="text-white">{removing.name}</strong> ({removing.email})
+              {reasonMode === 'remove' ? ' de ' : ' em '}
               <strong className="text-white">{event.title}</strong>?
             </p>
             <Textarea
@@ -339,14 +358,23 @@ export function EventRegistrations({ eventId }: { eventId: string }) {
               label="Motivo *"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Ex.: inscrição duplicada; não compareceu ao check-in..."
+              placeholder={
+                reasonMode === 'remove'
+                  ? 'Ex.: inscrição duplicada; não compareceu ao check-in...'
+                  : 'Ex.: não atende aos requisitos da modalidade...'
+              }
               maxLength={500}
               helperText="A pessoa recebe este motivo por e-mail. Fica registrado na auditoria."
             />
+            {!data.emailConfigured && (
+              <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                O envio de e-mail não está configurado no site: a ação será feita, mas a pessoa não receberá o aviso.
+              </p>
+            )}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setRemoving(null)}>Cancelar</Button>
               <Button type="button" variant="danger" isLoading={busyId === removing.id} onClick={() => void confirmRemove()}>
-                Retirar e avisar
+                {reasonMode === 'remove' ? 'Retirar e avisar' : 'Recusar e avisar'}
               </Button>
             </div>
           </div>
