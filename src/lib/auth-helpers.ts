@@ -10,13 +10,14 @@ export async function getSession() {
 }
 
 /**
- * Check if the current user is authenticated (for API routes)
- * Returns the session or throws an unauthorized response
+ * Exige um ADMINISTRADOR autenticado (login por e-mail/senha no /admin/login).
+ * Contas Google (membros e visitantes) não possuem role e são recusadas.
+ * Retorna a sessão ou uma resposta 401 pronta.
  */
 export async function requireAuth() {
   const session = await getSession();
 
-  if (!session?.user) {
+  if (!session?.user || !session.user.role) {
     return {
       authenticated: false as const,
       response: NextResponse.json(

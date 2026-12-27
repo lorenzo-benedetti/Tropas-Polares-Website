@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { LogOut, Calendar, Camera, PlusCircle, Shield, Send, Upload, X, Trophy, Settings } from 'lucide-react';
 import { Container, Button, Input, Textarea } from '@/components/ui';
 import Link from 'next/link';
+import { signOut } from 'next-auth/react';
 
 interface MemberInfo {
   id: string;
@@ -20,7 +21,7 @@ export default function MembrosAreaPage() {
   const [activeTab, setActiveTab] = useState<'home' | 'photos' | 'events' | 'manage-events' | 'campaigns' | 'my-campaigns' | 'finances' | 'estatuto' | 'settings'>('home');
 
   useEffect(() => {
-    // Check session via httpOnly cookie (server validates)
+    // Sessão Google: o servidor confirma se o e-mail é de um membro ativo
     fetch('/api/member/session')
       .then((res) => {
         if (!res.ok) throw new Error('Not authenticated');
@@ -31,28 +32,12 @@ export default function MembrosAreaPage() {
         setIsLoading(false);
       })
       .catch(() => {
-        // Fallback: check sessionStorage for backward compatibility
-        const token = sessionStorage.getItem('member_token');
-        const info = sessionStorage.getItem('member_info');
-        if (token && info) {
-          try {
-            setMember(JSON.parse(info));
-            setIsLoading(false);
-            return;
-          } catch {}
-        }
         router.push('/membros/login');
       });
   }, [router]);
 
   const handleLogout = async () => {
-    // Clear cookie via API
-    await fetch('/api/member/session', { method: 'DELETE' });
-    // Clear sessionStorage fallback
-    sessionStorage.removeItem('member_token');
-    sessionStorage.removeItem('member_info');
-    // Full page reload to clear all React state (header, etc)
-    window.location.href = '/membros/login';
+    await signOut({ callbackUrl: '/membros/login' });
   };
 
   if (isLoading) {
@@ -145,7 +130,7 @@ export default function MembrosAreaPage() {
         {activeTab === 'my-campaigns' && <MyCampaignsTab memberId={member.id} />}
         {activeTab === 'finances' && <FinancesTab />}
         {activeTab === 'estatuto' && <EstatutoTab />}
-        {activeTab === 'settings' && <SettingsTab />}
+        {activeTab === 'settings' && <SettingsTab email={member.email} />}
       </Container>
     </section>
   );
@@ -1260,87 +1245,28 @@ function EstatutoTab() {
   );
 }
 
-// Settings tab (change password)
-function SettingsTab() {
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-
-  const getToken = () => sessionStorage.getItem('member_token') || '';
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setMessage('');
-
-    if (newPassword !== confirmPassword) {
-      setError('As senhas não coincidem');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      const res = await fetch('/api/member/change-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setMessage('Senha alterada com sucesso!');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-    } catch (err: any) {
-      setError(err.message || 'Erro ao alterar senha');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
+// Conta (login é feito pelo Google)
+function SettingsTab({ email }: { email: string }) {
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-semibold text-white">Configurações da Conta</h2>
-        <p className="mt-1 text-sm text-polar-400">Altere sua senha</p>
+        <p className="mt-1 text-sm text-polar-400">Seu acesso é feito com a conta Google abaixo.</p>
       </div>
 
-      {message && <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">{message}</div>}
-      {error && <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">{error}</div>}
-
-      <form onSubmit={handleSubmit} className="rounded-xl border border-navy-800 bg-navy-900/50 p-6 space-y-4 max-w-md">
-        <Input
-          id="current-password"
-          type="password"
-          label="Senha atual"
-          value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-          required
-        />
-        <Input
-          id="new-password"
-          type="password"
-          label="Nova senha"
-          placeholder="Mínimo 6 caracteres"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          required
-        />
-        <Input
-          id="confirm-password"
-          type="password"
-          label="Confirmar nova senha"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          required
-        />
-        <Button type="submit" isLoading={isLoading}>
-          Alterar Senha
+      <div className="max-w-md space-y-4 rounded-xl border border-navy-800 bg-navy-900/50 p-6">
+        <div>
+          <p className="text-xs uppercase tracking-wide text-polar-500">Conta Google</p>
+          <p className="mt-1 break-all text-sm font-medium text-white">{email}</p>
+        </div>
+        <p className="text-xs text-polar-400">
+          Não há senha para alterar. Para usar outro e-mail, saia e entre com outra conta; a diretoria precisa
+          cadastrar o novo e-mail como membro.
+        </p>
+        <Button type="button" variant="outline" onClick={() => void signOut({ callbackUrl: '/membros/login' })}>
+          Sair desta conta
         </Button>
-      </form>
+      </div>
     </div>
   );
 }

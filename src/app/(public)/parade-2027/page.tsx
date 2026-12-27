@@ -3,7 +3,14 @@ import type { Metadata } from 'next';
 import { FileText, Download, CalendarDays, MapPin, ArrowDown } from 'lucide-react';
 import { Container } from '@/components/ui';
 import { SnowParticles } from '@/components/features/snow-particles';
-import { MostraForm, TrofeusForm, AbertoForm } from '@/components/features/parade/parade-forms';
+import {
+  MostraForm,
+  TrofeusForm,
+  AbertoForm,
+  type Viewer,
+} from '@/components/features/parade/parade-forms';
+import { googleAuthConfigured } from '@/lib/auth';
+import { getGoogleIdentity } from '@/lib/identity';
 import { PARADE_2027, PARADE_PATHS, TROFEU_CATEGORIES, getParadeWindows } from '@/lib/parade';
 
 export const dynamic = 'force-dynamic';
@@ -32,8 +39,21 @@ const KEY_DATES = [
   { date: '05/06/2027', label: 'Parade: votação a partir das 14h30' },
 ] as const;
 
-export default function Parade2027Page() {
+/** Quem está logado com Google (null se visitante ou se a sessão/banco falhar). */
+async function getViewer(): Promise<Viewer | null> {
+  try {
+    const identity = await getGoogleIdentity();
+    if (!identity) return null;
+    return { email: identity.email, name: identity.name, isMember: Boolean(identity.member) };
+  } catch {
+    return null;
+  }
+}
+
+export default async function Parade2027Page() {
   const windows = getParadeWindows();
+  const viewer = await getViewer();
+  const googleEnabled = googleAuthConfigured;
 
   return (
     <>
@@ -138,7 +158,7 @@ export default function Parade2027Page() {
 
       {/* Formulário: Mostra */}
       <FormSection id="mostra" title="Inscrição na Mostra Tropas (associados)">
-        <MostraForm windowState={windows.MOSTRA} />
+        <MostraForm windowState={windows.MOSTRA} viewer={viewer} googleEnabled={googleEnabled} />
       </FormSection>
 
       {/* Formulário: Troféus */}
@@ -147,7 +167,7 @@ export default function Parade2027Page() {
         title="Inscrição nos Troféus Tropas (associados)"
         intro={`Vale qualquer peça pintada por você, de qualquer época, desde que nunca tenha sido inscrita em um Parade. Até 2 peças por categoria. Para competir, é preciso ser associado desde ${PARADE_2027.dates.membershipDeadlineLabel}.`}
       >
-        <TrofeusForm windowState={windows.TROFEUS} />
+        <TrofeusForm windowState={windows.TROFEUS} viewer={viewer} googleEnabled={googleEnabled} />
       </FormSection>
 
       {/* Formulário: Parade Aberto */}
@@ -156,7 +176,7 @@ export default function Parade2027Page() {
         title="Inscrição no Parade Aberto (aberto ao público)"
         intro={`Duas categorias, julgadas por júri. Taxa de R$ ${PARADE_2027.abertoFee},00 para não associados, válida para as duas categorias; associados não pagam. Após a inscrição você recebe um código de 6 dígitos para a comprovação da pintura (Art. 38).`}
       >
-        <AbertoForm windowState={windows.ABERTO} />
+        <AbertoForm windowState={windows.ABERTO} viewer={viewer} googleEnabled={googleEnabled} />
       </FormSection>
     </>
   );

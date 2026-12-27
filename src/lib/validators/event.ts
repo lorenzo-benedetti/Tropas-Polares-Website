@@ -17,7 +17,7 @@ export const updateEventSchema = createEventSchema.partial();
 
 export const eventRegistrationSchema = z.object({
   name: z.string().min(2, 'Nome deve ter pelo menos 2 caracteres'),
-  email: z.string().email('Email inválido'),
+  email: z.string().email('Email inválido').optional(), // ignorado: vale o e-mail da conta Google
   phone: z.string().optional(),
   paymentProofUrl: z.string().url().optional().or(z.literal('')),
 });

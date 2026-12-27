@@ -1,12 +1,11 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireAuth, apiError, apiSuccess } from '@/lib/auth-helpers';
-import { hash } from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
 
 /**
  * PATCH /api/members/[id]
- * Admin only: toggle active status or promote to admin
+ * Admin only: toggle active status or change role
  */
 export async function PATCH(
   request: NextRequest,
@@ -18,53 +17,10 @@ export async function PATCH(
 
     const body = await request.json();
 
-    // Promote member to admin
+    // Promover membro a admin foi desativado: membros entram só pelo Google e o painel admin usa e-mail/senha.
+    // Crie o administrador na lista de Administradores.
     if (body.action === 'promote') {
-      if (auth.user?.role !== 'ADMIN') {
-        return apiError('Apenas administradores podem promover membros', 403);
-      }
-
-      const member = await prisma.member.findUnique({ where: { id: params.id } });
-      if (!member) {
-        return apiError('Membro não encontrado', 404);
-      }
-
-      // Check if user with this email already exists
-      const existingUser = await prisma.user.findUnique({ where: { email: member.email } });
-      if (existingUser) {
-        return apiError('Este email já está cadastrado como administrador', 400);
-      }
-
-      // Create admin user from member data (uses same password)
-      const newAdmin = await prisma.user.create({
-        data: {
-          name: member.name,
-          email: member.email,
-          passwordHash: member.passwordHash,
-          role: 'ADMIN',
-        },
-      });
-
-      // Log action
-      await prisma.adminLog.create({
-        data: {
-          adminId: auth.user?.id || 'system',
-          adminName: auth.user?.name || 'Sistema',
-          action: 'CREATE',
-          entity: 'User',
-          entityId: newAdmin.id,
-          details: JSON.stringify({
-            promotedFromMember: member.id,
-            name: member.name,
-            email: member.email,
-          }),
-        },
-      });
-
-      return apiSuccess({
-        message: `${member.name} promovido a administrador! A senha de login no admin é a mesma usada como membro.`,
-        admin: { id: newAdmin.id, name: newAdmin.name, email: newAdmin.email },
-      });
+      return apiError('Promoção desativada. Crie o administrador diretamente na lista de administradores.', 400);
     }
 
     // Toggle active status or change role
