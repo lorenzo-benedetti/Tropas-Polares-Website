@@ -33,7 +33,7 @@ function show(value: unknown): string {
 }
 
 /** Histórico (somente leitura). Com `eventId`, mostra só as ações daquele evento. */
-export function AuditLogList({ eventId }: { eventId?: string }) {
+export function AuditLogList({ eventId, campaignId }: { eventId?: string; campaignId?: string }) {
   const [logs, setLogs] = useState<AuditLog[] | null>(null);
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [query, setQuery] = useState('');
@@ -50,11 +50,12 @@ export function AuditLogList({ eventId }: { eventId?: string }) {
   const params = useMemo(() => {
     const p = new URLSearchParams();
     if (eventId) p.set('eventId', eventId);
+    if (campaignId) p.set('campaignId', campaignId);
     if (debounced) p.set('q', debounced);
     if (from) p.set('from', from);
     if (to) p.set('to', to);
     return p;
-  }, [eventId, debounced, from, to]);
+  }, [eventId, campaignId, debounced, from, to]);
 
   const load = useCallback(async () => {
     try {

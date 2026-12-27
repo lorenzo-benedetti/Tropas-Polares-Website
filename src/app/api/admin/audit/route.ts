@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { apiError, apiSuccess, requireAuth } from '@/lib/auth-helpers';
 import { requireEventManager } from '@/lib/event-access';
+import { requireCampaignManager } from '@/lib/campaign-access';
 import { AUDIT_ACTION_LABELS } from '@/lib/audit';
 import { buildCsv } from '@/lib/csv';
 
@@ -16,10 +17,14 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const eventId = searchParams.get('eventId') || undefined;
+    const campaignId = searchParams.get('campaignId') || undefined;
 
-    // Auditoria geral: só administrador. De um evento: administrador ou o membro dono
+    // Auditoria geral: só administrador. De um evento/campanha: administrador ou o membro dono
     if (eventId) {
       const manager = await requireEventManager(eventId);
+      if (!manager.ok) return manager.response;
+    } else if (campaignId) {
+      const manager = await requireCampaignManager(campaignId);
       if (!manager.ok) return manager.response;
     } else {
       const auth = await requireAuth();
@@ -34,6 +39,7 @@ export async function GET(request: NextRequest) {
 
     const where: Prisma.AuditLogWhereInput = {
       ...(eventId ? { eventId } : {}),
+      ...(campaignId ? { campaignId } : {}),
       ...(action ? { action } : {}),
       ...(q
         ? {
@@ -70,7 +76,7 @@ export async function GET(request: NextRequest) {
       return new NextResponse(buildCsv(header, rows), {
         headers: {
           'Content-Type': 'text/csv; charset=utf-8',
-          'Content-Disposition': `attachment; filename="auditoria${eventId ? '-evento' : ''}.csv"`,
+          'Content-Disposition': `attachment; filename="auditoria${eventId ? '-evento' : campaignId ? '-campanha' : ''}.csv"`,
           'Cache-Control': 'no-store',
         },
       });

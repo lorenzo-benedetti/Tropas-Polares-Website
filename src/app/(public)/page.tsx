@@ -30,10 +30,10 @@ async function getHomeData() {
         include: { author: { select: { name: true } } },
       }),
       prisma.campaign.findMany({
-        where: { published: true, status: { in: ['ACTIVE', 'UPCOMING'] } },
+        where: { published: true, approvalStatus: 'APPROVED', status: { in: ['ACTIVE', 'UPCOMING'] } },
         orderBy: { createdAt: 'desc' },
         take: 3,
-        include: { leader: { select: { name: true } }, _count: { select: { players: true } } },
+        include: { leader: { select: { name: true } }, _count: { select: { players: { where: { approved: true } } } } },
       }),
     ]);
     return { events, posts, campaigns };
@@ -285,7 +285,7 @@ export default async function Home() {
                     <p className="mt-1 text-sm text-cyan-400/70">{campaign.game}</p>
                     <div className="mt-3 flex items-center gap-3 text-xs text-polar-500">
                       <span>{campaign._count.players} jogadores</span>
-                      <span>Líder: {campaign.leader.name.split(' ')[0]}</span>
+                      <span>Mestre: {campaign.leader.name.split(' ')[0]}</span>
                     </div>
                   </div>
                 </Link>
