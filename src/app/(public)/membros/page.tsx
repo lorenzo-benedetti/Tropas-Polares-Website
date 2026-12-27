@@ -20,7 +20,7 @@ export default function MembrosAreaPage() {
   const router = useRouter();
   const [member, setMember] = useState<MemberInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'home' | 'my-registrations' | 'my-events' | 'photos' | 'events' | 'manage-events' | 'campaigns' | 'my-campaigns' | 'estatuto' | 'settings'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'my-registrations' | 'my-events' | 'photos' | 'events' | 'campaigns' | 'my-campaigns' | 'estatuto' | 'settings'>('home');
 
   useEffect(() => {
     // Sessão Google: o servidor confirma se o e-mail é de um membro ativo
@@ -105,16 +105,10 @@ export default function MembrosAreaPage() {
           <TabButton active={activeTab === 'events'} onClick={() => setActiveTab('events')} icon={<PlusCircle size={14} />}>
             Solicitar Evento
           </TabButton>
-          {member.role === 'COMISSAO_EVENTOS' && (
-            <TabButton active={activeTab === 'manage-events'} onClick={() => setActiveTab('manage-events')} icon={<Calendar size={14} />}>
-              Gerenciar Eventos
-            </TabButton>
-          )}
-          {member.role === 'LIDER_CAMPANHA' && (
-            <TabButton active={activeTab === 'campaigns'} onClick={() => setActiveTab('campaigns')} icon={<Send size={14} />}>
-              Campanhas & Ligas
-            </TabButton>
-          )}
+          {/* Qualquer membro pode propor campanha (o admin aprova). Cargos são só identificação. */}
+          <TabButton active={activeTab === 'campaigns'} onClick={() => setActiveTab('campaigns')} icon={<Send size={14} />}>
+            Propor Campanha
+          </TabButton>
           <TabButton active={activeTab === 'my-campaigns'} onClick={() => setActiveTab('my-campaigns')} icon={<Trophy size={14} />}>
             Minhas Campanhas
           </TabButton>
@@ -132,8 +126,7 @@ export default function MembrosAreaPage() {
         {activeTab === 'my-events' && <MyEvents onRequestNew={() => setActiveTab('events')} />}
         {activeTab === 'photos' && <PhotosTab />}
         {activeTab === 'events' && <EventRequestTab />}
-        {activeTab === 'manage-events' && member.role === 'COMISSAO_EVENTOS' && <ManageEventsTab />}
-        {activeTab === 'campaigns' && member.role === 'LIDER_CAMPANHA' && <CampaignsTab />}
+        {activeTab === 'campaigns' && <CampaignsTab />}
         {activeTab === 'my-campaigns' && <MyCampaignsTab memberId={member.id} />}
         {activeTab === 'estatuto' && <EstatutoTab />}
         {activeTab === 'settings' && <SettingsTab email={member.email} />}
@@ -507,127 +500,7 @@ function TabButton({ active, onClick, icon, children }: { active: boolean; onCli
   );
 }
 
-// Manage Events tab (Comissão de Eventos)
-function ManageEventsTab() {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('14:30');
-  const [location, setLocation] = useState('R. Mal. Deodoro, 2413 - Alto da XV, Curitiba/PR');
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-
-  const getToken = () => sessionStorage.getItem('member_token') || '';
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setError('');
-    setMessage('');
-
-    try {
-      // Comissão de eventos pode criar evento diretamente (será publicado como pendente para admin aprovar)
-      const res = await fetch('/api/member/event-requests', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${getToken()}`,
-        },
-        body: JSON.stringify({
-          title,
-          description,
-          date,
-          time,
-          location,
-          fromComissao: true,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-
-      setMessage('Evento enviado para aprovação da administração! Como membro da Comissão, sua solicitação tem prioridade.');
-      setTitle('');
-      setDescription('');
-      setDate('');
-      setTime('14:30');
-    } catch (err: any) {
-      setError(err.message || 'Erro ao criar evento');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  return (
-    <div>
-      <div className="mb-6">
-        <h2 className="text-lg font-semibold text-white">Gerenciar Eventos</h2>
-        <p className="mt-1 text-sm text-polar-400">
-          Como membro da Comissão de Eventos, você pode criar eventos com prioridade de aprovação.
-        </p>
-      </div>
-
-      {message && (
-        <div className="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
-          {message}
-        </div>
-      )}
-      {error && (
-        <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {error}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="rounded-xl border border-navy-800 bg-navy-900/50 p-6 space-y-4">
-        <Input
-          id="manage-event-title"
-          label="Título do Evento *"
-          placeholder="Ex: Torneio de Kill Team - Edição Especial"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-        />
-        <Textarea
-          id="manage-event-desc"
-          label="Descrição *"
-          placeholder="Descreva o evento: formato, regras, o que trazer..."
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          required
-          className="min-h-[120px]"
-        />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Input
-            id="manage-event-date"
-            type="date"
-            label="Data *"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            required
-          />
-          <Input
-            id="manage-event-time"
-            label="Horário"
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-          />
-          <Input
-            id="manage-event-location"
-            label="Local"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-          />
-        </div>
-        <Button type="submit" isLoading={isLoading} leftIcon={<Calendar size={16} />}>
-          Criar Evento
-        </Button>
-      </form>
-    </div>
-  );
-}
-
-// Campaigns tab (Líder de Campanha) - Criar e gerenciar campanhas
+// Campaigns tab - qualquer membro propõe campanhas - Criar e gerenciar campanhas
 function CampaignsTab() {
   const [view, setView] = useState<'list' | 'create'>('list');
   const [campaigns, setCampaigns] = useState<any[]>([]);

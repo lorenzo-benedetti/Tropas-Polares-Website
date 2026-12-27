@@ -117,10 +117,7 @@ export async function POST(request: NextRequest) {
       return apiError('Não autorizado. Faça login.', 401);
     }
 
-    if (memberAuth.member.role !== 'LIDER_CAMPANHA') {
-      return apiError('Apenas líderes de campanha podem criar campanhas pela zona do membro', 403);
-    }
-
+    // Qualquer membro ativo pode propor; a campanha só vai ao ar quando o admin publicar.
     const campaign = await prisma.campaign.create({
       data: {
         title, slug, type, game, description,
