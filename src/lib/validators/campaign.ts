@@ -59,6 +59,35 @@ export const campaignProposalSchema = z.object({
   duration: optionalText(60),
 });
 
+const FIELD_LABELS: Record<string, string> = {
+  title: 'Título',
+  type: 'Tipo',
+  game: 'Jogo',
+  description: 'Descrição',
+  rules: 'Regras',
+  lore: 'História',
+  coverImage: 'Imagem de capa',
+  startDate: 'Data de abertura',
+  endDate: 'Data de término',
+  duration: 'Duração',
+  registrationOpen: 'Inscrições abertas',
+  maxPlayers: 'Limite de jogadores',
+  scoringMode: 'Pontuação',
+  pointsWin: 'Pontos por vitória',
+  pointsDraw: 'Pontos por empate',
+  pointsLoss: 'Pontos por derrota',
+};
+
+/** Primeira mensagem de erro, em português e com o nome do campo. */
 export function firstZodError(error: z.ZodError): string {
-  return error.issues[0]?.message ?? 'Dados inválidos';
+  const issue = error.issues[0];
+  if (!issue) return 'Dados inválidos';
+  const field = FIELD_LABELS[String(issue.path[0] ?? '')];
+  // Mensagens próprias (ex.: "Título muito curto") já são claras
+  const generic = /^(Required|Expected|Invalid|Number must|String must)/.test(issue.message);
+  if (!generic) return issue.message;
+  if (issue.code === 'too_small' && issue.type === 'number') return `${field ?? 'Valor'}: mínimo ${issue.minimum}.`;
+  if (issue.code === 'too_big' && issue.type === 'number') return `${field ?? 'Valor'}: máximo ${issue.maximum}.`;
+  if (issue.code === 'too_big') return `${field ?? 'Texto'} muito longo.`;
+  return field ? `Confira o campo "${field}".` : 'Dados inválidos';
 }
